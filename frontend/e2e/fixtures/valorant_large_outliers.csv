@@ -1,0 +1,16 @@
+match_id,match_date,map,player,agent,kills,deaths,assists,damage_dealt,match_result,tournament
+542190,2026-10-01,Ascent,PlayerA,Jett,18,14,4,2200,Win,VCT 2027: America Kickoff
+542191,2026-10-02,Bind,PlayerA,Omen,16,12,8,2100,Win,VCT 2027: America Kickoff
+542192,2026-10-03,Haven,PlayerA,Clove,20,15,6,2450,Loss,VCT 2027: EMEA Kickoff
+542193,2026-10-04,Split,PlayerA,Jett,17,13,5,2150,Win,Predator League 2027: Oceania
+542194,2026-10-05,Lotus,PlayerA,Sova,14,12,10,1980,Loss,VCT 2027: Pacific Kickoff
+542195,2026-10-06,Sunset,PlayerA,VCT 2027: America Kickoff,48,2,4,5200,Win,VCT 2027: America Kickoff
+542195,2026-10-06,Sunset,PlayerB,Clove,44,2,5,4800,Win,VCT 2027: America Kickoff
+542196,2026-10-07,Pearl,PlayerA,Omen,15,13,6,2050,Win,VCT 2027: America Kickoff
+542197,2026-10-08,Abyss,PlayerA,Jett,19,14,3,2300,Loss,VCT 2027: EMEA Kickoff
+542198,2026-10-09,Icebox,PlayerA,Sova,16,13,9,2120,Win,VCT 2027: EMEA Kickoff
+542199,2026-10-10,Breeze,PlayerA,Jett,17,12,4,2240,Win,VCT 2027: Pacific Kickoff
+542200,2026-10-11,Ascent,PlayerA,Clove,18,14,7,2310,Loss,VCT 2027: Pacific Kickoff
+542201,2026-10-12,Bind,PlayerA,Omen,15,12,8,2080,Win,Predator League 2027: Oceania
+542202,2026-10-13,Haven,PlayerA,Jett,21,15,4,2510,Win,Predator League 2027: Oceania
+542203,2026-10-14,Split,PlayerA,Clove,16,13,6,2160,Loss,VCT 2027: America Kickoff

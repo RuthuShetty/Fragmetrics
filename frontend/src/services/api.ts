@@ -1,0 +1,607 @@
+import type {
+  AnalyticsOverviewResponse,
+  CleaningPreviewResponse,
+  DatasetSessionState,
+} from "../types/dataset";
+import type { GameId } from "../config/games";
+
+const SESSION_STORAGE_KEY = "fragmetrics_auth_token";
+
+export function getAuthSessionHeader(): Record<string, string> {
+  try {
+    const tok = localStorage.getItem(SESSION_STORAGE_KEY);
+    return tok ? { "X-FM-Session": tok } : {};
+  } catch {
+    return {};
+  }
+}
+
+export interface ApiErrorPayload {
+  detail?: string;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      ...getAuthSessionHeader(),
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const data = (await response.json()) as ApiErrorPayload;
+      if (data?.detail) message = data.detail;
+    } catch {
+      // ignore non-json
+    }
+    throw new ApiError(response.status, message);
+  }
+
+  return (await response.json()) as T;
+}
+
+export interface PostgresStatus {
+  configured: boolean;
+  connected: boolean;
+  schema_applied: boolean;
+  message: string;
+}
+
+export interface HealthStatus {
+  status: string;
+  service: string;
+  version: string;
+  game_scope?: string;
+  providers_configured: Record<string, boolean>;
+  postgres?: PostgresStatus;
+}
+
+export interface CanonicalFieldDef {
+  name: string;
+  domain: string;
+  expected_type: string;
+  description: string;
+  non_negative: boolean;
+}
+
+export function fetchHealth(): Promise<HealthStatus> {
+  return apiRequest<HealthStatus>("/api/health");
+}
+
+export function fetchCanonicalFields(): Promise<{ fields: CanonicalFieldDef[] }> {
+  return apiRequest<{ fields: CanonicalFieldDef[] }>("/api/datasets/canonical-fields");
+}
+
+export function getBlankTemplateUrl(gameId: GameId): string {
+  return `/api/datasets/template/${encodeURIComponent(gameId)}`;
+}
+
+export function fetchPostgresStatus(): Promise<PostgresStatus> {
+  return apiRequest<PostgresStatus>("/api/datasets/postgres/status");
+}
+
+export function runPostgresMigrations(): Promise<{ applied: boolean; version?: string }> {
+  return apiRequest("/api/datasets/postgres/migrate", { method: "POST" });
+}
+
+export interface OwnedDatasetSummary {
+  dataset_id: string;
+  filename: string;
+  row_count: number;
+  column_count: number;
+  confirmed_grain: string;
+  processing_status: string;
+  uploaded_at?: string;
+  is_guest?: boolean;
+  postgres_persisted?: boolean;
+  storage: string;
+}
+
+export function fetchMyDatasets(): Promise<{
+  owner_email: string | null;
+  is_guest: boolean;
+  datasets: OwnedDatasetSummary[];
+  postgres_datasets: OwnedDatasetSummary[];
+  postgres: PostgresStatus;
+}> {
+  return apiRequest("/api/datasets/my");
+}
+
+export function fetchDatasetState(datasetId: string): Promise<DatasetSessionState> {
+  return apiRequest<DatasetSessionState>(`/api/datasets/${datasetId}`);
+}
+
+export function deleteDatasetSession(datasetId: string): Promise<{ deleted: boolean; dataset_id: string }> {
+  return apiRequest(`/api/datasets/${datasetId}`, { method: "DELETE" });
+}
+
+export function uploadDatasetFileWithProgress(
+  file: File,
+  onProgress?: (pct: number) => void,
+  sheetName?: string,
+  gameId: GameId = "valorant"
+): Promise<DatasetSessionState> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append("file", file);
+    const qs = new URLSearchParams();
+    if (sheetName) qs.set("sheet_name", sheetName);
+    if (gameId) qs.set("game_id", gameId);
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/datasets/upload${query}`);
+    const authHeaders = getAuthSessionHeader();
+    Object.entries(authHeaders).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.round((ev.loaded / ev.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const parsed = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(parsed as DatasetSessionState);
+        } else {
+          reject(new ApiError(xhr.status, parsed?.detail ?? `Upload failed (${xhr.status})`));
+        }
+      } catch {
+        reject(new ApiError(xhr.status, `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Network error while uploading dataset."));
+    xhr.send(form);
+  });
+}
+
+export function selectExcelSheet(
+  datasetId: string,
+  sheetName: string
+): Promise<DatasetSessionState> {
+  return apiRequest<DatasetSessionState>(
+    `/api/datasets/${datasetId}/select-sheet?sheet_name=${encodeURIComponent(sheetName)}`,
+    { method: "POST" }
+  );
+}
+
+export function updateDatasetMapping(
+  datasetId: string,
+  payload: {
+    confirmed_game: string;
+    confirmed_grain: string;
+    confirmed_mappings: Record<string, string | null>;
+    role_overrides?: Record<string, string | null>;
+    headshot_denominator?: string | null;
+    duration_unit?: string | null;
+  }
+): Promise<DatasetSessionState> {
+  return apiRequest<DatasetSessionState>(`/api/datasets/${datasetId}/mapping`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function previewDatasetCleaning(
+  datasetId: string,
+  options: { drop_duplicates: boolean; coerce_negatives_to_nan: boolean }
+): Promise<CleaningPreviewResponse> {
+  return apiRequest<CleaningPreviewResponse>(`/api/datasets/${datasetId}/cleaning-preview`, {
+    method: "POST",
+    body: JSON.stringify(options),
+  });
+}
+
+export function processDataset(
+  datasetId: string,
+  options: { drop_duplicates: boolean; coerce_negatives_to_nan: boolean; persist_to_postgres?: boolean }
+): Promise<DatasetSessionState> {
+  return apiRequest<DatasetSessionState>(`/api/datasets/${datasetId}/process`, {
+    method: "POST",
+    body: JSON.stringify(options),
+  });
+}
+
+export function queryDatasetAnalytics(
+  datasetId: string,
+  payload: {
+    game_id?: string | null;
+    filters?: Record<string, string[]>;
+    date_from?: string | null;
+    date_to?: string | null;
+  },
+  signal?: AbortSignal
+): Promise<AnalyticsOverviewResponse> {
+  return apiRequest<AnalyticsOverviewResponse>(`/api/analytics/${datasetId}/query`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function downloadDatasetExport(
+  datasetId: string,
+  fmt: "csv" | "xlsx" | "pdf" | "quality_json" | "pipeline_json" | "mapping" | "summary",
+  fallbackName: string
+): Promise<void> {
+  const response = await fetch(`/api/datasets/${datasetId}/export/${fmt}`, {
+    headers: getAuthSessionHeader(),
+  });
+  if (!response.ok) {
+    let detail = `Export failed (${response.status})`;
+    try {
+      const err = (await response.json()) as ApiErrorPayload;
+      if (err?.detail) detail = err.detail;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(response.status, detail);
+  }
+  const blob = await response.blob();
+  const disp = response.headers.get("Content-Disposition") ?? "";
+  const match = disp.match(/filename="([^"]+)"/);
+  const filename = match ? match[1] : fallbackName;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ================= VCT REGION EXPLORER & CHAMPIONSHIP HISTORY API ================= */
+export interface VctPartnerTeam {
+  team_id: string;
+  team_name: string;
+  team_abbreviation: string;
+  official_logo: string;
+  official_team_url: string;
+  source_url: string;
+  last_verified: string;
+}
+
+export interface VctRegionGroup {
+  region_id: "americas" | "cn" | "emea" | "pacific";
+  region_name: string;
+  region_short: string;
+  accent_color: string;
+  teams: VctPartnerTeam[];
+}
+
+export interface ChampionshipWinnerRecord {
+  id: string;
+  game_id: string;
+  circuit: string;
+  year: number;
+  competition_name: string;
+  winning_team_id: string;
+  winning_team_name: string;
+  team_logo_url: string | null;
+  region: string;
+  level: "Regional" | "International" | "World Championship";
+  final_result: string;
+  source_url: string;
+  last_verified: string;
+}
+
+export function fetchVctRegions(
+  signal?: AbortSignal
+): Promise<{ directory_source_url: string; regions: VctRegionGroup[] }> {
+  return apiRequest("/api/vct/regions", { signal });
+}
+
+export function fetchVctChampionships(
+  params: { region?: string; year?: string; level?: string },
+  signal?: AbortSignal
+): Promise<{
+  game_id: string;
+  circuit: string;
+  regions: string[];
+  years: number[];
+  champions: ChampionshipWinnerRecord[];
+  champions_status: string;
+}> {
+  const qs = new URLSearchParams();
+  if (params.region) qs.set("region", params.region);
+  if (params.year) qs.set("year", params.year);
+  if (params.level) qs.set("level", params.level);
+  const qStr = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest(`/api/vct/championships${qStr}`, { signal });
+}
+
+/* ================= EMAIL AUTH & GUEST MODE API ================= */
+export interface AuthSessionInfo {
+  session_id?: string | null;
+  mode: "guest" | "authenticated";
+  email: string | null;
+  display_name: string;
+  email_verified: boolean;
+  two_factor_enabled?: boolean;
+  recovery_codes_remaining?: number;
+  expires_at?: number;
+  created_at?: string;
+}
+
+export interface AuthStatusResponse {
+  smtp_configured: boolean;
+  app_env: string;
+  dev_verification_available: boolean;
+  email_delivery_notice: string;
+  session: AuthSessionInfo | null;
+}
+
+export interface VerificationChallengeResponse {
+  status: string;
+  email: string;
+  delivery_status: "email_sent" | "smtp_not_configured";
+  delivery_notice: string;
+  dev_only_verification_code?: string | null;
+}
+
+export function fetchAuthStatus(token?: string | null): Promise<AuthStatusResponse> {
+  return apiRequest("/api/auth/status", {
+    headers: token ? { "X-FM-Session": token } : {},
+  });
+}
+
+export function registerAccount(payload: {
+  email: string;
+  password: string;
+  confirm_password: string;
+}): Promise<VerificationChallengeResponse> {
+  return apiRequest("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function verifyEmailCode(payload: {
+  email: string;
+  code: string;
+}): Promise<{ session_token: string; session: AuthSessionInfo }> {
+  return apiRequest("/api/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function resendVerificationCode(email: string): Promise<VerificationChallengeResponse> {
+  return apiRequest("/api/auth/resend-code", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export type LoginResponse =
+  | { status?: "authenticated"; session_token: string; session: AuthSessionInfo }
+  | { status: "two_factor_required"; challenge_token: string; email: string; message: string };
+
+export function loginWithEmail(payload: {
+  email: string;
+  password: string;
+  totp_code?: string;
+}): Promise<LoginResponse> {
+  return apiRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function verifyTwoFactorLogin(payload: {
+  challenge_token: string;
+  code: string;
+}): Promise<{ session_token: string; session: AuthSessionInfo }> {
+  return apiRequest("/api/auth/2fa/login-verify", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function forgotPassword(email: string): Promise<VerificationChallengeResponse> {
+  return apiRequest("/api/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function resetPassword(payload: {
+  email: string;
+  code: string;
+  new_password: string;
+  confirm_password: string;
+}): Promise<{ status: string; message: string }> {
+  return apiRequest("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function startGuestSession(): Promise<{
+  session_token: string;
+  session: AuthSessionInfo;
+}> {
+  return apiRequest("/api/auth/guest", { method: "POST" });
+}
+
+export function logoutAuthSession(token?: string | null): Promise<{ status: string }> {
+  return apiRequest("/api/auth/logout", {
+    method: "POST",
+    headers: token ? { "X-FM-Session": token } : {},
+  });
+}
+
+/* ================= ACCOUNT SECURITY & USER SETTINGS API ================= */
+export interface ActiveSessionRecord {
+  session_id: string;
+  user_agent: string;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: number;
+  is_current: boolean;
+}
+
+export interface UserPreferencesPayload {
+  default_dashboard: string;
+  default_date_range: "7d" | "30d" | "90d" | "all";
+  visible_metric_cards: {
+    average_kd: boolean;
+    best_agent: boolean;
+    best_map: boolean;
+    matches_win_rate: boolean;
+    overall_kda: boolean;
+    avg_kills_damage_hs: boolean;
+  };
+  default_export_format: "csv" | "xlsx" | "pdf";
+  notifications: {
+    email_notifications: boolean;
+    dataset_processing_alerts: boolean;
+    weekly_performance_summaries: boolean;
+    account_security_alerts: boolean;
+  };
+}
+
+export interface PreferencesResponse {
+  scope: "account" | "guest_temporary";
+  persisted: boolean;
+  storage: string;
+  preferences: UserPreferencesPayload;
+}
+
+export interface TwoFactorSetupResponse {
+  enabled: boolean;
+  pending_verification: boolean;
+  secret: string;
+  otpauth_uri: string;
+  qr_code_data_url: string;
+  message: string;
+}
+
+export function setupTwoFactor(): Promise<TwoFactorSetupResponse> {
+  return apiRequest("/api/auth/2fa/setup", {
+    method: "POST",
+    headers: getAuthSessionHeader(),
+  });
+}
+
+export function regenerateTwoFactorSetup(password?: string): Promise<TwoFactorSetupResponse> {
+  return apiRequest("/api/auth/2fa/regenerate-setup", {
+    method: "POST",
+    headers: getAuthSessionHeader(),
+    body: JSON.stringify(password ? { password } : {}),
+  });
+}
+
+export function enableTwoFactor(code: string): Promise<{
+  enabled: boolean;
+  recovery_codes?: string[] | null;
+  recovery_codes_remaining?: number;
+  message: string;
+  security_alert?: { attempted: boolean; sent: boolean; detail: string };
+}> {
+  return apiRequest("/api/auth/2fa/enable", {
+    method: "POST",
+    headers: getAuthSessionHeader(),
+    body: JSON.stringify({ code }),
+  });
+}
+
+export function regenerateRecoveryCodes(password: string): Promise<{
+  recovery_codes: string[];
+  recovery_codes_remaining: number;
+  message: string;
+  security_alert?: { attempted: boolean; sent: boolean; detail: string };
+}> {
+  return apiRequest("/api/auth/2fa/recovery-codes/regenerate", {
+    method: "POST",
+    headers: getAuthSessionHeader(),
+    body: JSON.stringify({ password }),
+  });
+}
+
+export function disableTwoFactor(
+  password: string,
+  code: string
+): Promise<{
+  enabled: boolean;
+  recovery_codes_remaining?: number;
+  message: string;
+  security_alert?: { attempted: boolean; sent: boolean; detail: string };
+}> {
+  return apiRequest("/api/auth/2fa/disable", {
+    method: "POST",
+    headers: getAuthSessionHeader(),
+    body: JSON.stringify({ password, code }),
+  });
+}
+
+export function fetchActiveSessions(): Promise<{ sessions: ActiveSessionRecord[] }> {
+  return apiRequest("/api/auth/sessions", {
+    headers: getAuthSessionHeader(),
+  });
+}
+
+export function revokeSessionById(sessionId: string): Promise<{
+  status: string;
+  session_id: string;
+  logged_out_current: boolean;
+}> {
+  return apiRequest(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
+    headers: getAuthSessionHeader(),
+  });
+}
+
+export function revokeOtherSessions(): Promise<{
+  status: string;
+  revoked_count: number;
+  message: string;
+  security_alert?: { attempted: boolean; sent: boolean; detail: string };
+}> {
+  return apiRequest("/api/auth/sessions/revoke-others", {
+    method: "POST",
+    headers: getAuthSessionHeader(),
+  });
+}
+
+export function fetchUserPreferences(): Promise<PreferencesResponse> {
+  return apiRequest("/api/settings/preferences", {
+    headers: getAuthSessionHeader(),
+  });
+}
+
+export function saveUserPreferences(
+  prefs: UserPreferencesPayload
+): Promise<PreferencesResponse> {
+  return apiRequest("/api/settings/preferences", {
+    method: "PUT",
+    headers: getAuthSessionHeader(),
+    body: JSON.stringify(prefs),
+  });
+}
+
+export function submitSupportReport(payload: {
+  category: "bug" | "support";
+  subject: string;
+  message: string;
+}): Promise<{ delivered: boolean; message: string }> {
+  return apiRequest("/api/settings/support", {
+    method: "POST",
+    headers: getAuthSessionHeader(),
+    body: JSON.stringify(payload),
+  });
+}

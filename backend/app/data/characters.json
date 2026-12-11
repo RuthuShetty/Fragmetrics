@@ -1,0 +1,2588 @@
+{
+  "valorant": [
+    {
+      "game_id": "valorant",
+      "character_id": "e370fa57-4757-3604-3648-499e1f642d3f",
+      "slug": "gekko",
+      "name": "Gekko",
+      "role": "Initiator",
+      "image_url": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/e370fa57-4757-3604-3648-499e1f642d3f",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "dade69b4-4f5a-8528-247b-219e5a1facd6",
+      "slug": "fade",
+      "name": "Fade",
+      "role": "Initiator",
+      "image_url": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/dade69b4-4f5a-8528-247b-219e5a1facd6",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "5f8d3a7f-467b-97f3-062c-13acf203c006",
+      "slug": "breach",
+      "name": "Breach",
+      "role": "Initiator",
+      "image_url": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/5f8d3a7f-467b-97f3-062c-13acf203c006",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "cc8b64c8-4b25-4ff9-6e7f-37b4da43d235",
+      "slug": "deadlock",
+      "name": "Deadlock",
+      "role": "Sentinel",
+      "image_url": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "b444168c-4e35-8076-db47-ef9bf368f384",
+      "slug": "tejo",
+      "name": "Tejo",
+      "role": "Initiator",
+      "image_url": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/b444168c-4e35-8076-db47-ef9bf368f384",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "f94c3b30-42be-e959-889c-5aa313dba261",
+      "slug": "raze",
+      "name": "Raze",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/f94c3b30-42be-e959-889c-5aa313dba261",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "22697a3d-45bf-8dd7-4fec-84a9e28c69d7",
+      "slug": "chamber",
+      "name": "Chamber",
+      "role": "Sentinel",
+      "image_url": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "601dbbe7-43ce-be57-2a40-4abd24953621",
+      "slug": "kayo",
+      "name": "KAY/O",
+      "role": "Initiator",
+      "image_url": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/601dbbe7-43ce-be57-2a40-4abd24953621",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "6f2a04ca-43e0-be17-7f36-b3908627744d",
+      "slug": "skye",
+      "name": "Skye",
+      "role": "Initiator",
+      "image_url": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/6f2a04ca-43e0-be17-7f36-b3908627744d",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "117ed9e3-49f3-6512-3ccf-0cada7e3823b",
+      "slug": "cypher",
+      "name": "Cypher",
+      "role": "Sentinel",
+      "image_url": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "320b2a48-4d9b-a075-30f1-1f93a9b638fa",
+      "slug": "sova",
+      "name": "Sova",
+      "role": "Initiator",
+      "image_url": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "7c8a4701-4de6-9355-b254-e09bc2a34b72",
+      "slug": "miks",
+      "name": "Miks",
+      "role": "Controller",
+      "image_url": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "1e58de9c-4950-5125-93e9-a0aee9f98746",
+      "slug": "killjoy",
+      "name": "Killjoy",
+      "role": "Sentinel",
+      "image_url": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/1e58de9c-4950-5125-93e9-a0aee9f98746",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "95b78ed7-4637-86d9-7e41-71ba8c293152",
+      "slug": "harbor",
+      "name": "Harbor",
+      "role": "Controller",
+      "image_url": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/95b78ed7-4637-86d9-7e41-71ba8c293152",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "efba5359-4016-a1e5-7626-b1ae76895940",
+      "slug": "vyse",
+      "name": "Vyse",
+      "role": "Sentinel",
+      "image_url": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/efba5359-4016-a1e5-7626-b1ae76895940",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "707eab51-4836-f488-046a-cda6bf494859",
+      "slug": "viper",
+      "name": "Viper",
+      "role": "Controller",
+      "image_url": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/707eab51-4836-f488-046a-cda6bf494859",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "ddd5a15c-4fbe-42fa-3789-11a55ca5ee04",
+      "slug": "hush",
+      "name": "Hush",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "eb93336a-449b-9c1b-0a54-a891f7921d69",
+      "slug": "phoenix",
+      "name": "Phoenix",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/eb93336a-449b-9c1b-0a54-a891f7921d69",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "92eeef5d-43b5-1d4a-8d03-b3927a09034b",
+      "slug": "veto",
+      "name": "Veto",
+      "role": "Sentinel",
+      "image_url": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "41fb69c1-4189-7b37-f117-bcaf1e96f1bf",
+      "slug": "astra",
+      "name": "Astra",
+      "role": "Controller",
+      "image_url": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "9f0d8ba9-4140-b941-57d3-a7ad57c6b417",
+      "slug": "brimstone",
+      "name": "Brimstone",
+      "role": "Controller",
+      "image_url": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "0e38b510-41a8-5780-5e8f-568b2a4f2d6c",
+      "slug": "iso",
+      "name": "Iso",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "1dbf2edd-4729-0984-3115-daa5eed44993",
+      "slug": "clove",
+      "name": "Clove",
+      "role": "Controller",
+      "image_url": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/1dbf2edd-4729-0984-3115-daa5eed44993",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "bb2a4828-46eb-8cd1-e765-15848195d751",
+      "slug": "neon",
+      "name": "Neon",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/bb2a4828-46eb-8cd1-e765-15848195d751",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "7f94d92c-4234-0a36-9646-3a87eb8b5c89",
+      "slug": "yoru",
+      "name": "Yoru",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "df1cb487-4902-002e-5c17-d28e83e78588",
+      "slug": "waylay",
+      "name": "Waylay",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/df1cb487-4902-002e-5c17-d28e83e78588",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "569fdd95-4d10-43ab-ca70-79becc718b46",
+      "slug": "sage",
+      "name": "Sage",
+      "role": "Sentinel",
+      "image_url": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/569fdd95-4d10-43ab-ca70-79becc718b46",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc",
+      "slug": "reyna",
+      "name": "Reyna",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "8e253930-4c05-31dd-1b6c-968525494517",
+      "slug": "omen",
+      "name": "Omen",
+      "role": "Controller",
+      "image_url": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/8e253930-4c05-31dd-1b6c-968525494517",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "valorant",
+      "character_id": "add6443a-41bd-e414-f6ad-e58d267f4e95",
+      "slug": "jett",
+      "name": "Jett",
+      "role": "Duelist",
+      "image_url": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/displayicon.png",
+      "source_url": "https://valorant-api.com/v1/agents/add6443a-41bd-e414-f6ad-e58d267f4e95",
+      "last_verified": "2026-12-09"
+    }
+  ],
+  "lol": [
+    {
+      "game_id": "lol",
+      "character_id": "Aatrox",
+      "slug": "aatrox",
+      "name": "Aatrox",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Aatrox.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Aatrox.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ahri",
+      "slug": "ahri",
+      "name": "Ahri",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ahri.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ahri.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Akali",
+      "slug": "akali",
+      "name": "Akali",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Akali.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Akali.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Akshan",
+      "slug": "akshan",
+      "name": "Akshan",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Akshan.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Akshan.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Alistar",
+      "slug": "alistar",
+      "name": "Alistar",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Alistar.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Alistar.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ambessa",
+      "slug": "ambessa",
+      "name": "Ambessa",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ambessa.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ambessa.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Amumu",
+      "slug": "amumu",
+      "name": "Amumu",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Amumu.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Amumu.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Anivia",
+      "slug": "anivia",
+      "name": "Anivia",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Anivia.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Anivia.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Annie",
+      "slug": "annie",
+      "name": "Annie",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Annie.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Annie.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Aphelios",
+      "slug": "aphelios",
+      "name": "Aphelios",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Aphelios.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Aphelios.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ashe",
+      "slug": "ashe",
+      "name": "Ashe",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ashe.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ashe.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "AurelionSol",
+      "slug": "aurelionsol",
+      "name": "Aurelion Sol",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/AurelionSol.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/AurelionSol.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Aurora",
+      "slug": "aurora",
+      "name": "Aurora",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Aurora.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Aurora.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Azir",
+      "slug": "azir",
+      "name": "Azir",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Azir.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Azir.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Bard",
+      "slug": "bard",
+      "name": "Bard",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Bard.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Bard.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Belveth",
+      "slug": "belveth",
+      "name": "Bel'Veth",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Belveth.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Belveth.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Blitzcrank",
+      "slug": "blitzcrank",
+      "name": "Blitzcrank",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Blitzcrank.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Blitzcrank.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Brand",
+      "slug": "brand",
+      "name": "Brand",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Brand.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Brand.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Braum",
+      "slug": "braum",
+      "name": "Braum",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Braum.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Braum.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Briar",
+      "slug": "briar",
+      "name": "Briar",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Briar.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Briar.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Caitlyn",
+      "slug": "caitlyn",
+      "name": "Caitlyn",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Caitlyn.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Caitlyn.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Camille",
+      "slug": "camille",
+      "name": "Camille",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Camille.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Camille.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Cassiopeia",
+      "slug": "cassiopeia",
+      "name": "Cassiopeia",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Cassiopeia.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Cassiopeia.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Chogath",
+      "slug": "chogath",
+      "name": "Cho'Gath",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Chogath.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Chogath.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Corki",
+      "slug": "corki",
+      "name": "Corki",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Corki.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Corki.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Darius",
+      "slug": "darius",
+      "name": "Darius",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Darius.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Darius.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Diana",
+      "slug": "diana",
+      "name": "Diana",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Diana.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Diana.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Draven",
+      "slug": "draven",
+      "name": "Draven",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Draven.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Draven.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "DrMundo",
+      "slug": "drmundo",
+      "name": "Dr. Mundo",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/DrMundo.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/DrMundo.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ekko",
+      "slug": "ekko",
+      "name": "Ekko",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ekko.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ekko.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Elise",
+      "slug": "elise",
+      "name": "Elise",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Elise.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Elise.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Evelynn",
+      "slug": "evelynn",
+      "name": "Evelynn",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Evelynn.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Evelynn.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ezreal",
+      "slug": "ezreal",
+      "name": "Ezreal",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ezreal.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ezreal.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Fiddlesticks",
+      "slug": "fiddlesticks",
+      "name": "Fiddlesticks",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Fiddlesticks.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Fiddlesticks.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Fiora",
+      "slug": "fiora",
+      "name": "Fiora",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Fiora.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Fiora.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Fizz",
+      "slug": "fizz",
+      "name": "Fizz",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Fizz.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Fizz.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Galio",
+      "slug": "galio",
+      "name": "Galio",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Galio.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Galio.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Gangplank",
+      "slug": "gangplank",
+      "name": "Gangplank",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Gangplank.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Gangplank.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Garen",
+      "slug": "garen",
+      "name": "Garen",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Garen.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Garen.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Gnar",
+      "slug": "gnar",
+      "name": "Gnar",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Gnar.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Gnar.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Gragas",
+      "slug": "gragas",
+      "name": "Gragas",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Gragas.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Gragas.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Graves",
+      "slug": "graves",
+      "name": "Graves",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Graves.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Graves.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Gwen",
+      "slug": "gwen",
+      "name": "Gwen",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Gwen.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Gwen.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Hecarim",
+      "slug": "hecarim",
+      "name": "Hecarim",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Hecarim.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Hecarim.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Heimerdinger",
+      "slug": "heimerdinger",
+      "name": "Heimerdinger",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Heimerdinger.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Heimerdinger.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Hwei",
+      "slug": "hwei",
+      "name": "Hwei",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Hwei.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Hwei.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Illaoi",
+      "slug": "illaoi",
+      "name": "Illaoi",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Illaoi.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Illaoi.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Irelia",
+      "slug": "irelia",
+      "name": "Irelia",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Irelia.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Irelia.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ivern",
+      "slug": "ivern",
+      "name": "Ivern",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ivern.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ivern.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Janna",
+      "slug": "janna",
+      "name": "Janna",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Janna.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Janna.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "JarvanIV",
+      "slug": "jarvaniv",
+      "name": "Jarvan IV",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/JarvanIV.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/JarvanIV.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Jax",
+      "slug": "jax",
+      "name": "Jax",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Jax.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Jax.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Jayce",
+      "slug": "jayce",
+      "name": "Jayce",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Jayce.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Jayce.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Jhin",
+      "slug": "jhin",
+      "name": "Jhin",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Jhin.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Jhin.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Jinx",
+      "slug": "jinx",
+      "name": "Jinx",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Jinx.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Jinx.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Kaisa",
+      "slug": "kaisa",
+      "name": "Kai'Sa",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Kaisa.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Kaisa.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Kalista",
+      "slug": "kalista",
+      "name": "Kalista",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Kalista.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Kalista.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Karma",
+      "slug": "karma",
+      "name": "Karma",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Karma.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Karma.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Karthus",
+      "slug": "karthus",
+      "name": "Karthus",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Karthus.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Karthus.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Kassadin",
+      "slug": "kassadin",
+      "name": "Kassadin",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Kassadin.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Kassadin.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Katarina",
+      "slug": "katarina",
+      "name": "Katarina",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Katarina.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Katarina.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Kayle",
+      "slug": "kayle",
+      "name": "Kayle",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Kayle.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Kayle.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Kayn",
+      "slug": "kayn",
+      "name": "Kayn",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Kayn.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Kayn.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Kennen",
+      "slug": "kennen",
+      "name": "Kennen",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Kennen.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Kennen.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Khazix",
+      "slug": "khazix",
+      "name": "Kha'Zix",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Khazix.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Khazix.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Kindred",
+      "slug": "kindred",
+      "name": "Kindred",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Kindred.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Kindred.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Kled",
+      "slug": "kled",
+      "name": "Kled",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Kled.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Kled.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "KogMaw",
+      "slug": "kogmaw",
+      "name": "Kog'Maw",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/KogMaw.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/KogMaw.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "KSante",
+      "slug": "ksante",
+      "name": "K'Sante",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/KSante.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/KSante.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Leblanc",
+      "slug": "leblanc",
+      "name": "LeBlanc",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Leblanc.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Leblanc.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "LeeSin",
+      "slug": "leesin",
+      "name": "Lee Sin",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/LeeSin.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/LeeSin.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Leona",
+      "slug": "leona",
+      "name": "Leona",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Leona.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Leona.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Lillia",
+      "slug": "lillia",
+      "name": "Lillia",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Lillia.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Lillia.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Lissandra",
+      "slug": "lissandra",
+      "name": "Lissandra",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Lissandra.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Lissandra.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Locke",
+      "slug": "locke",
+      "name": "Locke",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Locke.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Locke.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Lucian",
+      "slug": "lucian",
+      "name": "Lucian",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Lucian.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Lucian.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Lulu",
+      "slug": "lulu",
+      "name": "Lulu",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Lulu.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Lulu.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Lux",
+      "slug": "lux",
+      "name": "Lux",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Lux.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Lux.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Malphite",
+      "slug": "malphite",
+      "name": "Malphite",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Malphite.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Malphite.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Malzahar",
+      "slug": "malzahar",
+      "name": "Malzahar",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Malzahar.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Malzahar.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Maokai",
+      "slug": "maokai",
+      "name": "Maokai",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Maokai.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Maokai.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "MasterYi",
+      "slug": "masteryi",
+      "name": "Master Yi",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/MasterYi.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/MasterYi.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Mel",
+      "slug": "mel",
+      "name": "Mel",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Mel.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Mel.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Milio",
+      "slug": "milio",
+      "name": "Milio",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Milio.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Milio.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "MissFortune",
+      "slug": "missfortune",
+      "name": "Miss Fortune",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/MissFortune.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/MissFortune.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "MonkeyKing",
+      "slug": "monkeyking",
+      "name": "Wukong",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/MonkeyKing.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/MonkeyKing.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Mordekaiser",
+      "slug": "mordekaiser",
+      "name": "Mordekaiser",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Mordekaiser.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Mordekaiser.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Morgana",
+      "slug": "morgana",
+      "name": "Morgana",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Morgana.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Morgana.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Naafiri",
+      "slug": "naafiri",
+      "name": "Naafiri",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Naafiri.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Naafiri.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Nami",
+      "slug": "nami",
+      "name": "Nami",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Nami.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Nami.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Nasus",
+      "slug": "nasus",
+      "name": "Nasus",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Nasus.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Nasus.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Nautilus",
+      "slug": "nautilus",
+      "name": "Nautilus",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Nautilus.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Nautilus.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Neeko",
+      "slug": "neeko",
+      "name": "Neeko",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Neeko.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Neeko.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Nidalee",
+      "slug": "nidalee",
+      "name": "Nidalee",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Nidalee.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Nidalee.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Nilah",
+      "slug": "nilah",
+      "name": "Nilah",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Nilah.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Nilah.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Nocturne",
+      "slug": "nocturne",
+      "name": "Nocturne",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Nocturne.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Nocturne.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Nunu",
+      "slug": "nunu",
+      "name": "Nunu & Willump",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Nunu.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Nunu.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Olaf",
+      "slug": "olaf",
+      "name": "Olaf",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Olaf.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Olaf.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Orianna",
+      "slug": "orianna",
+      "name": "Orianna",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Orianna.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Orianna.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ornn",
+      "slug": "ornn",
+      "name": "Ornn",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ornn.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ornn.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Pantheon",
+      "slug": "pantheon",
+      "name": "Pantheon",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Pantheon.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Pantheon.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Poppy",
+      "slug": "poppy",
+      "name": "Poppy",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Poppy.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Poppy.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Pyke",
+      "slug": "pyke",
+      "name": "Pyke",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Pyke.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Pyke.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Qiyana",
+      "slug": "qiyana",
+      "name": "Qiyana",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Qiyana.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Qiyana.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Quinn",
+      "slug": "quinn",
+      "name": "Quinn",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Quinn.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Quinn.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Rakan",
+      "slug": "rakan",
+      "name": "Rakan",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Rakan.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Rakan.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Rammus",
+      "slug": "rammus",
+      "name": "Rammus",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Rammus.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Rammus.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "RekSai",
+      "slug": "reksai",
+      "name": "Rek'Sai",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/RekSai.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/RekSai.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Rell",
+      "slug": "rell",
+      "name": "Rell",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Rell.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Rell.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Renata",
+      "slug": "renata",
+      "name": "Renata Glasc",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Renata.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Renata.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Renekton",
+      "slug": "renekton",
+      "name": "Renekton",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Renekton.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Renekton.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Rengar",
+      "slug": "rengar",
+      "name": "Rengar",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Rengar.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Rengar.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Riven",
+      "slug": "riven",
+      "name": "Riven",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Riven.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Riven.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Rumble",
+      "slug": "rumble",
+      "name": "Rumble",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Rumble.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Rumble.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ryze",
+      "slug": "ryze",
+      "name": "Ryze",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ryze.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ryze.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Samira",
+      "slug": "samira",
+      "name": "Samira",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Samira.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Samira.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Sejuani",
+      "slug": "sejuani",
+      "name": "Sejuani",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Sejuani.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Sejuani.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Senna",
+      "slug": "senna",
+      "name": "Senna",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Senna.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Senna.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Seraphine",
+      "slug": "seraphine",
+      "name": "Seraphine",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Seraphine.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Seraphine.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Sett",
+      "slug": "sett",
+      "name": "Sett",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Sett.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Sett.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Shaco",
+      "slug": "shaco",
+      "name": "Shaco",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Shaco.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Shaco.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Shen",
+      "slug": "shen",
+      "name": "Shen",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Shen.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Shen.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Shyvana",
+      "slug": "shyvana",
+      "name": "Shyvana",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Shyvana.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Shyvana.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Singed",
+      "slug": "singed",
+      "name": "Singed",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Singed.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Singed.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Sion",
+      "slug": "sion",
+      "name": "Sion",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Sion.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Sion.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Sivir",
+      "slug": "sivir",
+      "name": "Sivir",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Sivir.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Sivir.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Skarner",
+      "slug": "skarner",
+      "name": "Skarner",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Skarner.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Skarner.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Smolder",
+      "slug": "smolder",
+      "name": "Smolder",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Smolder.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Smolder.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Sona",
+      "slug": "sona",
+      "name": "Sona",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Sona.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Sona.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Soraka",
+      "slug": "soraka",
+      "name": "Soraka",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Soraka.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Soraka.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Swain",
+      "slug": "swain",
+      "name": "Swain",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Swain.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Swain.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Sylas",
+      "slug": "sylas",
+      "name": "Sylas",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Sylas.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Sylas.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Syndra",
+      "slug": "syndra",
+      "name": "Syndra",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Syndra.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Syndra.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "TahmKench",
+      "slug": "tahmkench",
+      "name": "Tahm Kench",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/TahmKench.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/TahmKench.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Taliyah",
+      "slug": "taliyah",
+      "name": "Taliyah",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Taliyah.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Taliyah.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Talon",
+      "slug": "talon",
+      "name": "Talon",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Talon.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Talon.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Taric",
+      "slug": "taric",
+      "name": "Taric",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Taric.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Taric.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Teemo",
+      "slug": "teemo",
+      "name": "Teemo",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Teemo.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Teemo.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Thresh",
+      "slug": "thresh",
+      "name": "Thresh",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Thresh.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Thresh.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Tristana",
+      "slug": "tristana",
+      "name": "Tristana",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Tristana.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Tristana.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Trundle",
+      "slug": "trundle",
+      "name": "Trundle",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Trundle.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Trundle.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Tryndamere",
+      "slug": "tryndamere",
+      "name": "Tryndamere",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Tryndamere.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Tryndamere.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "TwistedFate",
+      "slug": "twistedfate",
+      "name": "Twisted Fate",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/TwistedFate.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/TwistedFate.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Twitch",
+      "slug": "twitch",
+      "name": "Twitch",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Twitch.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Twitch.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Udyr",
+      "slug": "udyr",
+      "name": "Udyr",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Udyr.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Udyr.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Urgot",
+      "slug": "urgot",
+      "name": "Urgot",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Urgot.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Urgot.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Varus",
+      "slug": "varus",
+      "name": "Varus",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Varus.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Varus.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Vayne",
+      "slug": "vayne",
+      "name": "Vayne",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Vayne.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Vayne.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Veigar",
+      "slug": "veigar",
+      "name": "Veigar",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Veigar.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Veigar.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Velkoz",
+      "slug": "velkoz",
+      "name": "Vel'Koz",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Velkoz.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Velkoz.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Vex",
+      "slug": "vex",
+      "name": "Vex",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Vex.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Vex.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Vi",
+      "slug": "vi",
+      "name": "Vi",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Vi.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Vi.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Viego",
+      "slug": "viego",
+      "name": "Viego",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Viego.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Viego.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Viktor",
+      "slug": "viktor",
+      "name": "Viktor",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Viktor.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Viktor.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Vladimir",
+      "slug": "vladimir",
+      "name": "Vladimir",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Vladimir.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Vladimir.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Volibear",
+      "slug": "volibear",
+      "name": "Volibear",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Volibear.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Volibear.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Warwick",
+      "slug": "warwick",
+      "name": "Warwick",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Warwick.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Warwick.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Xayah",
+      "slug": "xayah",
+      "name": "Xayah",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Xayah.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Xayah.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Xerath",
+      "slug": "xerath",
+      "name": "Xerath",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Xerath.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Xerath.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "XinZhao",
+      "slug": "xinzhao",
+      "name": "Xin Zhao",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/XinZhao.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/XinZhao.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Yasuo",
+      "slug": "yasuo",
+      "name": "Yasuo",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Yasuo.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Yasuo.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Yone",
+      "slug": "yone",
+      "name": "Yone",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Yone.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Yone.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Yorick",
+      "slug": "yorick",
+      "name": "Yorick",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Yorick.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Yorick.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Yunara",
+      "slug": "yunara",
+      "name": "Yunara",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Yunara.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Yunara.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Yuumi",
+      "slug": "yuumi",
+      "name": "Yuumi",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Yuumi.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Yuumi.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Zaahen",
+      "slug": "zaahen",
+      "name": "Zaahen",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Zaahen.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Zaahen.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Zac",
+      "slug": "zac",
+      "name": "Zac",
+      "role": "Top",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Zac.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Zac.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Zed",
+      "slug": "zed",
+      "name": "Zed",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Zed.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Zed.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Zeri",
+      "slug": "zeri",
+      "name": "Zeri",
+      "role": "Bot / ADC",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Zeri.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Zeri.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Ziggs",
+      "slug": "ziggs",
+      "name": "Ziggs",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ziggs.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Ziggs.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Zilean",
+      "slug": "zilean",
+      "name": "Zilean",
+      "role": "Support",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Zilean.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Zilean.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Zoe",
+      "slug": "zoe",
+      "name": "Zoe",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Zoe.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Zoe.json",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "lol",
+      "character_id": "Zyra",
+      "slug": "zyra",
+      "name": "Zyra",
+      "role": "Mid",
+      "image_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Zyra.png",
+      "source_url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion/Zyra.json",
+      "last_verified": "2026-12-09"
+    }
+  ],
+  "overwatch": [
+    {
+      "game_id": "overwatch",
+      "character_id": "ana",
+      "slug": "ana",
+      "name": "Ana",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/985b06beae46b7ba3ca87d1512d0fc62ca7f206ceca58ef16fc44d43a1cc84ed.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/ana",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "anran",
+      "slug": "anran",
+      "name": "Anran",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/2c38b41d79a1ce9a08b9ad8eb7edf3ff819bd448af16a5815be8c7fdb7203aa0.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/anran",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "ashe",
+      "slug": "ashe",
+      "name": "Ashe",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/4076bbaa2eb52a0bfe612434071e56e7702d5454473dbbea2f9e392a9d997a94.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/ashe",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "baptiste",
+      "slug": "baptiste",
+      "name": "Baptiste",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/d4e6f1ca45d9f88fa89260787397f141a6f007b14e5b26698883b6a17bab9680.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/baptiste",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "bastion",
+      "slug": "bastion",
+      "name": "Bastion",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/4ede795c2a681aaccfa72d0c901cba0cb8a2c292fd6a97b2ba9faed161c2d184.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/bastion",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "brigitte",
+      "slug": "brigitte",
+      "name": "Brigitte",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/795fba91376d87d441a7f359ae12a3175dfa95825ccc4414cc6b95b129fc4cb0.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/brigitte",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "cassidy",
+      "slug": "cassidy",
+      "name": "Cassidy",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/9240cd64cc8ef58df9acbf55204ab1b5d8578f743fda5931f0dbccbd75ab841b.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/cassidy",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "dmon",
+      "slug": "dmon",
+      "name": "D.Mon",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/a46c60b8562fdbd0b8308396d0808f7606fba208bc67cccf3f82fe56d2c73b9d.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/dmon",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "doctrine",
+      "slug": "doctrine",
+      "name": "Doctrine",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/2492a15c575c12314907d0d77501ec337b4d56796bc7f03e5dfb50d415612bae.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/doctrine",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "domina",
+      "slug": "domina",
+      "name": "Domina",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/1161c112292c56c052c0ae711792fcde06e3251b98bc9709e582dd7585b5dcd6.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/domina",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "doomfist",
+      "slug": "doomfist",
+      "name": "Doomfist",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/ff5c54f43ad253c7faeda9c4ed31d42582ea6b19205d197866f3dd0c0aa14c16.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/doomfist",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "dva",
+      "slug": "dva",
+      "name": "D.Va",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/df5a5532862d9292634fb3dc0e51a4705aa601de65e5e815513ccc663d84de56.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/dva",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "echo",
+      "slug": "echo",
+      "name": "Echo",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/d4f2d5b0c2b7e82d61353186c5f23152ccba9d3569b50839aa580dca3e9114ba.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/echo",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "emre",
+      "slug": "emre",
+      "name": "Emre",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/c51e2f698138861c0e3b6cfab3c3ca9d67fd709be175e7c397aa6f2649712a30.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/emre",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "freja",
+      "slug": "freja",
+      "name": "Freja",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/811963897c352d9f178bec882d94bd0281074feee7c429c5145b6b8ea8ebe862.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/freja",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "genji",
+      "slug": "genji",
+      "name": "Genji",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/156b12c20b1aea872c1eeb5bb37a7de1047b2ab30ecefd0663a8925badde1ea8.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/genji",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "hanzo",
+      "slug": "hanzo",
+      "name": "Hanzo",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/78b61c3e806fb26b02b8980fba62189155074fc15bd865b0883268e546030be5.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/hanzo",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "hazard",
+      "slug": "hazard",
+      "name": "Hazard",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/ca48b96dbae6ea7f58ce8a5e73513c8c62b1685bdbf258020fb78bb21a008b5f.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/hazard",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "hudson",
+      "slug": "hudson",
+      "name": "Hudson",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/d264b22e6ddd205ff85afb6711ad1c1eeaeb812a9f2b0b9a0a54d3df0db9c10e.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/hudson",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "illari",
+      "slug": "illari",
+      "name": "Illari",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/ce42d1455e03e79f321345fea84b27a8918b5db8bd7ab9b2ca9e569606ede9e4.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/illari",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "jetpack-cat",
+      "slug": "jetpack-cat",
+      "name": "Jetpack Cat",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/03a184cd0de27091e0099ac22635ad9615a8f6997881a5c25cc5f2444764f729.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/jetpack-cat",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "junker-queen",
+      "slug": "junker-queen",
+      "name": "Junker Queen",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/06eeecb359f311f43a8f5121d4f9f3a93c565d70b30e94ef543c05596c9a39dc.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/junker-queen",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "junkrat",
+      "slug": "junkrat",
+      "name": "Junkrat",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/7660b9fc6f25f30858fdd8797fe0d52b2306f1e78fef99843f58a274e69af046.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/junkrat",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "juno",
+      "slug": "juno",
+      "name": "Juno",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/c0167d251e57b0aa2b1e16c37d87f0e7c77263db9dd0503d77b5f2589bf3e4a0.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/juno",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "kiriko",
+      "slug": "kiriko",
+      "name": "Kiriko",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/408603fe037e8576078eaac5eab2fb251489ced4003b11f5f522776d43d0b83d.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/kiriko",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "lifeweaver",
+      "slug": "lifeweaver",
+      "name": "Lifeweaver",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/3376515cebed0904012e67e956f6d1b9c12e03da642845eeaf787b7e4c7b339d.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/lifeweaver",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "lucio",
+      "slug": "lucio",
+      "name": "L\u00facio",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/040bb13f5123ab93faad2f95627ba184608aef4b2469a4d3003859c7087df044.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/lucio",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "mauga",
+      "slug": "mauga",
+      "name": "Mauga",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/33d39bb439c08975197fc52eff4874716839711b5356c4fdc174f9c24bac1d0e.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/mauga",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "mei",
+      "slug": "mei",
+      "name": "Mei",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/4a55ced3bd597fb08e0fde9dc007f8543ac616ba98ca3db9b0e4d871a8ae17f8.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/mei",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "mercy",
+      "slug": "mercy",
+      "name": "Mercy",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/3bfb8bd8ec827e53d870f1238ab73d8aa1f5dbfbcfaaf7f96ffcd35b5c6102ab.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/mercy",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "mizuki",
+      "slug": "mizuki",
+      "name": "Mizuki",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/a9733c2367e0cbd70b9316fd2e1e17028653ec56d0051ea6ff098531dc4f99fc.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/mizuki",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "moira",
+      "slug": "moira",
+      "name": "Moira",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/f48f8485056d5d00dad195859188d23e50f7126b8b08b5646f46ef1b42f5e1de.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/moira",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "orisa",
+      "slug": "orisa",
+      "name": "Orisa",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/a73958a28551f5254f3ab3f97c5f5f8d698a95c0b6a515d1a2b1caac169205a6.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/orisa",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "pharah",
+      "slug": "pharah",
+      "name": "Pharah",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/60ac2d5de4a6d34644d8872233da402f1436c87f804bb11a21661bb30bf4a51f.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/pharah",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "ramattra",
+      "slug": "ramattra",
+      "name": "Ramattra",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/ddef7c9fb8ce4256e8508196b486f81950efe7aaa6cf27fec4668beb4cd15774.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/ramattra",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "reaper",
+      "slug": "reaper",
+      "name": "Reaper",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/dc6ff07ac790c00dc95a40882449617bb6e0e38906b353a630cffe0c815270a9.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/reaper",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "reinhardt",
+      "slug": "reinhardt",
+      "name": "Reinhardt",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/551fbe070c16fdfcc17f7f1de63af22c53e7d2f1340fc2f3172441504527bc4e.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/reinhardt",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "roadhog",
+      "slug": "roadhog",
+      "name": "Roadhog",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/89ddf07e4b619ed96169042e296a1b8856d102746f35add88284b44a9a5a6a03.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/roadhog",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "shion",
+      "slug": "shion",
+      "name": "Shion",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/070481cf871590a2b45a51d1335f9fe3d65eb4e4d361ecdd998b34fae2ed65d5.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/shion",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "sierra",
+      "slug": "sierra",
+      "name": "Sierra",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/4bfd3d8b95844231115cb5bf4db03344c71bc3e865189c52403b2dc51438e63a.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/sierra",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "sigma",
+      "slug": "sigma",
+      "name": "Sigma",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/a4c032fa466c9a6d9c6974747635d7ef910027f91cd58892af0c899db565f92d.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/sigma",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "sojourn",
+      "slug": "sojourn",
+      "name": "Sojourn",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/82b8c1b8765dcb9a0ba16e343c3516bf324c771ac81e9878473280216e70a889.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/sojourn",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "soldier-76",
+      "slug": "soldier-76",
+      "name": "Soldier: 76",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/c93b5f0a528c40473188f77cc2a267aee7d5b6cf5c9e104105d634b4388674e2.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/soldier-76",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "sombra",
+      "slug": "sombra",
+      "name": "Sombra",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/47727b02a16e3bd7b2447d86ae1edf11587bc320b2aecb4f2f16a7ca4ad4e8a0.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/sombra",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "symmetra",
+      "slug": "symmetra",
+      "name": "Symmetra",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/ebec57e8bd68b3d4383edfeb34f8f52dd0b94a6467d594c2fee722e8a97c32aa.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/symmetra",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "torbjorn",
+      "slug": "torbjorn",
+      "name": "Torbj\u00f6rn",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/ce17118cedc29b0d2ac1e059666bed36b9531c85079b0b894bb402d12c917ba9.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/torbjorn",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "tracer",
+      "slug": "tracer",
+      "name": "Tracer",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/4504f6f15cb3feaa92ecd38e01dcf751cb5abdac2e0bb52d0555727e53277502.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/tracer",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "vendetta",
+      "slug": "vendetta",
+      "name": "Vendetta",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/cf8ffb52b6f315546d5e94e9d6defad5a2c570798776956de23f47536f9529da.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/vendetta",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "venture",
+      "slug": "venture",
+      "name": "Venture",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/dcab9123f5f55df22e54d4e797de43c71b917e0149dd059a7fd6136f48464cd0.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/venture",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "widowmaker",
+      "slug": "widowmaker",
+      "name": "Widowmaker",
+      "role": "Damage",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/6e4702b45f196aaf51555cf57327322721f45458b17f5f0643ed008a88378259.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/widowmaker",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "winston",
+      "slug": "winston",
+      "name": "Winston",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/46a10db3aa908c590ddc4e7606376a88143d1f1306ecfbea043263040f9529a5.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/winston",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "wrecking-ball",
+      "slug": "wrecking-ball",
+      "name": "Wrecking Ball",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/9ef1d58867136e0b26f928d896000b9dab216118f6e2f59e53f2e975e1e27afa.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/wrecking-ball",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "wuyang",
+      "slug": "wuyang",
+      "name": "Wuyang",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/4959500b495b35c0908be2abda56b53f2601b2c5cc39a1cfde8df1bffd38d66d.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/wuyang",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "zarya",
+      "slug": "zarya",
+      "name": "Zarya",
+      "role": "Tank",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/9b6f63cc66ddf9d5e0862173c733cc0d2e574c5c89357798d91b93b2f95a7080.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/zarya",
+      "last_verified": "2026-12-09"
+    },
+    {
+      "game_id": "overwatch",
+      "character_id": "zenyatta",
+      "slug": "zenyatta",
+      "name": "Zenyatta",
+      "role": "Support",
+      "image_url": "https://d15f34w2p8l1cc.cloudfront.net/overwatch/7d1546b1541a8afc39353f9337a408d6275a141b0432b7e560ef61579996b0fc.png",
+      "source_url": "https://overfast-api.tekrop.fr/heroes/zenyatta",
+      "last_verified": "2026-12-09"
+    }
+  ]
+}

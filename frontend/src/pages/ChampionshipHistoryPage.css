@@ -1,0 +1,110 @@
+.champ-page {
+  width: 100%;
+  max-width: 100%;
+  display: grid;
+  gap: 18px;
+}
+
+.loud-hero {
+  position: relative;
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  background: #07090c;
+  min-height: clamp(360px, 28vw, 470px);
+  display: flex;
+  align-items: flex-end;
+}
+
+.loud-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+.loud-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(7, 9, 12, 0.94) 0%, rgba(7, 9, 12, 0.78) 44%, rgba(7, 9, 12, 0.18) 100%),
+    linear-gradient(180deg, rgba(7, 9, 12, 0.12) 0%, rgba(7, 9, 12, 0.88) 100%);
+  pointer-events: none;
+}
+
+.loud-hero-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 28px 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.loud-hero-left {
+  max-width: 720px;
+  display: grid;
+  gap: 10px;
+}
+
+.loud-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.champ-filters {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  padding: 16px 18px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  align-items: end;
+}
+
+.champ-hof-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.champ-hof-card {
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 11px;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.champ-hof-card:hover {
+  border-color: var(--game-hover);
+  transform: translateY(-2px);
+}
+
+@media (max-width: 760px) {
+  .loud-hero {
+    min-height: 360px;
+  }
+
+  .loud-hero-scrim {
+    background: linear-gradient(180deg, rgba(7, 9, 12, 0.25) 0%, rgba(7, 9, 12, 0.92) 64%, rgba(7, 9, 12, 0.97) 100%);
+  }
+
+  .loud-hero-content {
+    padding: 20px 18px;
+  }
+}

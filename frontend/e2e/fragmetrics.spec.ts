@@ -1,0 +1,369 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhanced Settings E2E", () => {
+  test("1. Browser Title 'FRAGMETRICS', Left Hero + Right Clove Cutout, Balanced Navigation & Reload Scroll-Top", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.goto("/");
+    expect(await page.title()).toBe("FRAGMETRICS");
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/kuro-favicon.png");
+    await expect(page.getByText("VALORANT // HOME")).toBeVisible();
+
+    // Left hero group + right Clove transparent cutout cleanly balanced without overlap
+    const heroCopy = page.locator(".landing-hero-copy");
+    const cloveImg = page.locator('img[alt="Clove — VALORANT"]');
+    await expect(heroCopy).toBeVisible();
+    await expect(cloveImg).toBeVisible();
+
+    const copyBox = await heroCopy.boundingBox();
+    const cloveBox = await cloveImg.boundingBox();
+    expect(copyBox).toBeTruthy();
+    expect(cloveBox).toBeTruthy();
+    expect(copyBox!.x).toBeLessThan(cloveBox!.x);
+    expect(copyBox!.x + copyBox!.width).toBeLessThanOrEqual(cloveBox!.x + 12);
+
+    const cloveMetrics = await cloveImg.evaluate((img: HTMLImageElement) => ({
+      complete: img.complete,
+      naturalWidth: img.naturalWidth,
+      naturalHeight: img.naturalHeight,
+    }));
+    expect(cloveMetrics.complete).toBe(true);
+    expect(cloveMetrics.naturalWidth).toBeGreaterThan(300);
+
+    // Primary buttons crimson red, zero purple buttons
+    for (const selector of [
+      page.getByRole("link", { name: /EXPLORE ANALYTICS/i }),
+      page.getByRole("link", { name: /Launch Personal Analytics/i }),
+    ]) {
+      const bg = await selector.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(bg).toBe("rgb(209, 43, 55)");
+    }
+
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: "../docs/screenshots/v6_landing.png" });
+
+    // Verify PBKDF2 notice removed & Forgot password? recovery view accessible on /login
+    await page.getByRole("link", { name: /Log In \/ Guest/i }).first().click();
+    expect(await page.title()).toBe("FRAGMETRICS");
+    await expect(page.getByText(/Email accounts use PBKDF2 password hashing/i)).toHaveCount(0);
+    await page.getByRole("button", { name: /Forgot password\?/i }).click();
+    await expect(page.getByText(/RESET PASSWORD VIA EMAIL CODE/i)).toBeVisible();
+    await page.getByRole("button", { name: /Back to Sign In/i }).click();
+
+    await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
+    await expect(page).toHaveURL(/\/app\/personal-analytics/);
+    const sessionToken = await page.evaluate(() => localStorage.getItem("fragmetrics_auth_token"));
+    expect(sessionToken).toBeTruthy();
+
+    const routes: Array<{ nav: string; url: RegExp; header: string }> = [
+      { nav: "Personal Analytics", url: /\/app\/personal-analytics/, header: "VALORANT // PERSONAL ANALYTICS" },
+      { nav: "Data Engineering Pipeline", url: /\/app\/pipeline/, header: "VALORANT // DATA PIPELINE" },
+      { nav: "Performance Intelligence", url: /\/app\/intelligence/, header: "VALORANT // PERFORMANCE INTELLIGENCE" },
+      { nav: "VCT Regions", url: /\/app\/regions/, header: "VALORANT // VCT REGIONS" },
+      { nav: "Championship History", url: /\/app\/championships/, header: "VALORANT // CHAMPIONSHIP HISTORY" },
+      { nav: "Settings", url: /\/app\/settings/, header: "VALORANT // SETTINGS" },
+    ];
+
+    for (const item of routes) {
+      await page.getByRole("link", { name: item.nav }).click();
+      await expect(page).toHaveURL(item.url);
+      expect(await page.title()).toBe("FRAGMETRICS");
+      await expect(page.getByTestId("header-context-label")).toHaveText(item.header);
+      await expect(page.locator('a[title="Ruthu\'s cat Kuro!!"]')).toBeVisible();
+
+      const navMetrics = await page
+        .locator('nav[aria-label="Primary application navigation"]')
+        .evaluate((nav) => {
+          const links = Array.from(nav.querySelectorAll("a"));
+          const gaps = links.slice(1).map((el, i) => {
+            const prev = links[i].getBoundingClientRect();
+            const cur = el.getBoundingClientRect();
+            return cur.left - prev.right;
+          });
+          return {
+            scrollWidth: nav.scrollWidth,
+            clientWidth: nav.clientWidth,
+            minGap: Math.min(...gaps),
+          };
+        });
+      expect(navMetrics.scrollWidth).toBeLessThanOrEqual(navMetrics.clientWidth + 2);
+      expect(navMetrics.minGap).toBeGreaterThanOrEqual(4);
+    }
+
+    // Scroll down on Championship History -> full reload MUST stay on Championship History AND return to top (scrollY === 0)
+    await page.getByRole("link", { name: "Championship History" }).click();
+    await expect(page).toHaveURL(/\/app\/championships/);
+    await expect(page.locator("section.loud-hero")).toBeVisible();
+    await expect(page.getByText("Championship Winner Ledger")).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(150);
+    const scrolledY = await page.evaluate(() => window.scrollY || document.documentElement.scrollTop);
+    expect(scrolledY).toBeGreaterThan(150);
+
+    await page.reload();
+    await expect(page).toHaveURL(/\/app\/championships/);
+    await expect(page.locator("section.loud-hero")).toBeVisible();
+    await page.waitForTimeout(200);
+    const reloadedY = await page.evaluate(() => window.scrollY || document.documentElement.scrollTop);
+    expect(reloadedY).toBeLessThanOrEqual(2);
+    expect(await page.title()).toBe("FRAGMETRICS");
+    const tokenAfterReload = await page.evaluate(() => localStorage.getItem("fragmetrics_auth_token"));
+    expect(tokenAfterReload).toBe(sessionToken);
+
+    // Same reload scroll-to-top behavior on Settings
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page).toHaveURL(/\/app\/settings/);
+    await expect(page.getByText("5.5 // ABOUT & SUPPORT")).toBeVisible();
+    await page.waitForTimeout(200);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(150);
+    expect(await page.evaluate(() => window.scrollY || document.documentElement.scrollTop)).toBeGreaterThan(150);
+    await page.reload();
+    await expect(page).toHaveURL(/\/app\/settings/);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => window.scrollY || document.documentElement.scrollTop)).toBeLessThanOrEqual(2);
+    await expect(page.getByText("CHANGE PASSWORD")).toHaveCount(0);
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("2. Enhanced Settings (All 5 Sections), Dataset Deletion, Preferences Persistence, Docs & Mobile Collapsible Menu", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
+    await expect(page).toHaveURL(/\/app\/personal-analytics/);
+
+    // Upload CSV so Data Management in Settings lists & can delete a genuine dataset
+    await page.locator('input[type="file"]').setInputFiles("e2e/fixtures/valorant_matches.csv");
+    await expect(page.getByText(/DATASET INSPECTION \/\/ valorant_matches\.csv/i)).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: /Confirm Mappings & Run Analytics/i }).click();
+    await expect(page.getByText("AVERAGE K/D")).toBeVisible({ timeout: 15000 });
+
+    // Navigate to Settings
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page).toHaveURL(/\/app\/settings/);
+    expect(await page.title()).toBe("FRAGMETRICS");
+
+    // Existing Appearance & Account Environment preserved cleanly
+    await expect(page.getByRole("heading", { name: /Appearance & Account Environment/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Dark$/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Manage Sign In \/ Guest Session/i })).toBeVisible();
+
+    // All 5 new Settings headings visible
+    await expect(page.getByText("5.1 // ACCOUNT & SECURITY")).toBeVisible();
+    await expect(page.getByText("5.2 // ANALYTICS PREFERENCES")).toBeVisible();
+    await expect(page.getByText("5.3 // DATA MANAGEMENT")).toBeVisible();
+    await expect(page.getByText("5.4 // NOTIFICATIONS")).toBeVisible();
+    await expect(page.getByText("5.5 // ABOUT & SUPPORT")).toBeVisible();
+
+    // Save Analytics Preferences & Export Format (persisted temporarily for guest)
+    await page.locator("#default-dash-select").selectOption("/app/intelligence");
+    await page.locator("#default-range-select").selectOption("30d");
+    await page.getByRole("button", { name: /Save Dashboard Preferences/i }).click();
+    await expect(page.getByRole("status")).toContainText(/Analytics preferences saved/i);
+
+    await page.locator("#default-export-select").selectOption("pdf");
+    await page.getByRole("button", { name: /Save Export Format/i }).click();
+    await expect(page.getByRole("status")).toContainText(/Export format preference saved/i);
+
+    // Clear Cached Data without deleting dataset or auth session
+    await page.getByRole("button", { name: /Clear Cached Data/i }).click();
+    await expect(page.getByRole("status")).toContainText(/Saved datasets and account preferences remain untouched/i);
+
+    // Data Management shows uploaded valorant_matches.csv & deletes after confirmation
+    await expect(page.getByText("valorant_matches.csv")).toBeVisible();
+    await page.getByRole("button", { name: /Delete Dataset/i }).click();
+    await page.getByRole("button", { name: /Confirm Delete/i }).click();
+    await expect(page.getByRole("status")).toContainText(/Dataset permanently deleted/i);
+    await expect(page.getByText("valorant_matches.csv")).toHaveCount(0);
+
+    // Open in-app Documentation cleanly
+    await page.getByRole("button", { name: /Open Documentation/i }).click();
+    await expect(page.getByText("FRAGMETRICS PLATFORM DOCUMENTATION")).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: "../docs/screenshots/v6_settings.png", fullPage: true });
+
+    // Mobile 390px: check Clove stacks cleanly below Landing copy & mobile nav drawer works
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.waitForTimeout(200);
+    const landingMobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(landingMobileOverflow).toBeLessThanOrEqual(4);
+
+    await page.goto("/app/settings");
+    await page.waitForTimeout(200);
+    await expect(page.getByRole("button", { name: /Open navigation menu/i })).toBeVisible();
+    await page.getByRole("button", { name: /Open navigation menu/i }).click();
+    await expect(page.locator('nav[aria-label="Mobile navigation"]')).toBeVisible();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: "../docs/screenshots/v6_mobile_nav.png" });
+    const settingsMobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(settingsMobileOverflow).toBeLessThanOrEqual(4);
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("3. Full-Width 1680px Desktop Utilization & Balanced Grids Across All Six Pages", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1680, height: 960 });
+    await page.goto("/login");
+    await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
+    await expect(page).toHaveURL(/\/app\/personal-analytics/);
+
+    // Upload CSV so analytics & pipeline & intelligence show live populated full-width boards
+    await page.locator('input[type="file"]').setInputFiles("e2e/fixtures/valorant_matches.csv");
+    await expect(page.getByText(/DATASET INSPECTION \/\/ valorant_matches\.csv/i)).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: /Confirm Mappings & Run Analytics/i }).click();
+    await expect(page.getByText("AVERAGE K/D")).toBeVisible({ timeout: 15000 });
+
+    const pagesToCheck: Array<{ nav: string; shot: string; extraCheck?: () => Promise<void> }> = [
+      { nav: "Personal Analytics", shot: "../docs/screenshots/v7_personal_analytics.png" },
+      { nav: "Data Engineering Pipeline", shot: "../docs/screenshots/v7_pipeline.png" },
+      { nav: "Performance Intelligence", shot: "../docs/screenshots/v7_intelligence.png" },
+      { nav: "VCT Regions", shot: "../docs/screenshots/v7_regions.png" },
+      {
+        nav: "Championship History",
+        shot: "../docs/screenshots/v7_championships.png",
+        extraCheck: async () => {
+          const heroBox = await page.locator("section.loud-hero").boundingBox();
+          const filterBox = await page.locator(".champ-filters").boundingBox();
+          expect(heroBox?.width ?? 0).toBeGreaterThan(1550);
+          expect(filterBox?.width ?? 0).toBeGreaterThan(1550);
+        },
+      },
+      { nav: "Settings", shot: "../docs/screenshots/v7_settings.png" },
+    ];
+
+    for (const item of pagesToCheck) {
+      await page.getByRole("link", { name: item.nav }).click();
+      await page.waitForTimeout(250);
+      if (item.extraCheck) await item.extraCheck();
+
+      const pageBox = await page.locator("main.shell-main > .fm-page").boundingBox();
+      expect(pageBox).toBeTruthy();
+      // Every page fills >= 95% of 1680px viewport cleanly with zero right-side dead void or overflow
+      expect(pageBox!.width).toBeGreaterThan(1580);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(4);
+
+      await page.screenshot({ path: item.shot });
+    }
+
+    await page.screenshot({ path: "../docs/screenshots/v8_championships_top.png" });
+    await page.goto("/login");
+    await expect(page.getByRole("button", { name: /CONTINUE AS GUEST/i })).toBeVisible();
+    await page.screenshot({ path: "../docs/screenshots/v8_login.png" });
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("4. Draggable Agent Telemetry Panel, Verified-Agent Registry Guard, Window Filters & Collapsible Outliers", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1520, height: 920 });
+    await page.goto("/login");
+    await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
+    await expect(page).toHaveURL(/\/app\/personal-analytics/);
+
+    // Upload CSV containing tournament names in BOTH a tournament column & 1 corrupted agent cell + repeated match_id 542195 outliers
+    await page.locator('input[type="file"]').setInputFiles("e2e/fixtures/valorant_large_outliers.csv");
+    await expect(page.getByText(/DATASET INSPECTION \/\/ valorant_large_outliers\.csv/i)).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: /Confirm Mappings & Run Analytics/i }).click();
+    await expect(page.getByText("AVERAGE K/D")).toBeVisible({ timeout: 15000 });
+
+    // Confirm zero decorative progress bars exist anywhere
+    expect(await page.locator(".char-bar-track, .fm-progress-track").count()).toBe(0);
+
+    // Agent Telemetry shows verified agents (Jett/Clove/Omen/Sova) & flags excluded tournament entry
+    const telemetry = page.getByTestId("agent-telemetry-panel");
+    await expect(telemetry).toBeVisible();
+    await expect(page.getByTestId("agent-telemetry-warning")).toContainText(/Excluded 1 non-agent entry/i);
+    await expect(telemetry.locator(".char-top-card")).not.toContainText("Kickoff");
+
+    // Drag left-edge resize handle smoothly to expand Agent Telemetry width & confirm persistence across routes
+    const resizer = page.getByTestId("agent-telemetry-resizer");
+    const boxBefore = await telemetry.boundingBox();
+    const handleBox = await resizer.boundingBox();
+    expect(boxBefore).toBeTruthy();
+    expect(handleBox).toBeTruthy();
+
+    const startX = handleBox!.x + handleBox!.width / 2;
+    const startY = handleBox!.y + handleBox!.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX - 140, startY, { steps: 8 });
+    await page.mouse.up();
+
+    const boxAfter = await telemetry.boundingBox();
+    expect(boxAfter!.width).toBeGreaterThan(boxBefore!.width + 80);
+
+    // Chart window selector filters match trend counts dynamically
+    await page.getByRole("button", { name: "Last 10", exact: true }).click();
+    await expect(page.getByText(/TREND WINDOW \(10\/14 MATCHES\)/i)).toBeVisible();
+    await page.getByRole("button", { name: "All Matches", exact: true }).click();
+    await expect(page.getByText(/TREND WINDOW \(14\/14 MATCHES\)/i)).toBeVisible();
+
+    // Match History table starts collapsed cleanly & expands on click with Search & Pagination
+    const matchSection = page.locator("section.fm-collapsible-card", { hasText: "MATCH HISTORY" });
+    await expect(matchSection.getByRole("button", { name: /VIEW ALL RECORDS/i })).toBeVisible();
+    await matchSection.getByRole("button", { name: /VIEW ALL RECORDS/i }).click();
+    await expect(matchSection.getByRole("button", { name: /COLLAPSE/i })).toBeVisible();
+    await matchSection.getByRole("searchbox").fill("542195");
+    await expect(matchSection.locator("tbody tr")).toHaveCount(2);
+
+    await page.screenshot({ path: "../docs/screenshots/v9_personal_analytics.png" });
+
+    // Performance Intelligence: Statistical Outliers starts collapsed, groups match 542195 cleanly
+    await page.getByRole("link", { name: "Performance Intelligence", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/intelligence/);
+    await expect(page.getByText("K/D STATISTICAL DISTRIBUTION CURVE")).toBeVisible({ timeout: 15000 });
+    const outlierSection = page.getByTestId("statistical-outliers-section");
+    await expect(outlierSection).toBeVisible();
+    await expect(outlierSection.getByRole("button", { name: /VIEW ALL RECORDS/i })).toBeVisible();
+    await outlierSection.getByRole("button", { name: /VIEW ALL RECORDS/i }).click();
+    await expect(outlierSection.getByText(/Match 542195/i)).toBeVisible();
+    await outlierSection.getByRole("button", { name: /All Records Table/i }).click();
+    await expect(outlierSection.getByRole("searchbox")).toBeVisible();
+
+    await page.screenshot({ path: "../docs/screenshots/v9_intelligence.png" });
+
+    // Return to Personal Analytics and confirm resized Agent Telemetry width persisted via localStorage
+    await page.getByRole("link", { name: "Personal Analytics", exact: true }).click();
+    await expect(telemetry).toBeVisible();
+    const boxPersisted = await telemetry.boundingBox();
+    expect(Math.abs(boxPersisted!.width - boxAfter!.width)).toBeLessThanOrEqual(4);
+
+    expect(consoleErrors).toEqual([]);
+  });
+});

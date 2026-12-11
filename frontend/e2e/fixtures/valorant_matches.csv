@@ -1,0 +1,7 @@
+match_id,match_date,map,player,team,role,agent,kills,deaths,assists,headshots,shots_hit,damage_dealt,match_result,match_duration
+M-101,2026-03-01,Ascent,PlayerOne,Team Alpha,Duelist,Jett,24,14,5,14,50,4120,Win,38
+M-102,2026-03-02,Bind,PlayerOne,Team Alpha,Duelist,Raze,20,16,7,10,45,3890,Win,41
+M-103,2026-03-03,Haven,PlayerOne,Team Alpha,Controller,Omen,15,15,11,8,40,3100,Loss,35
+M-104,2026-03-04,Split,PlayerTwo,Team Alpha,Initiator,Sova,18,12,13,9,38,3420,Win,34
+M-105,2026-03-05,Ascent,PlayerOne,Team Alpha,Duelist,Jett,26,13,4,16,52,4450,Win,42
+M-106,2026-03-06,Lotus,PlayerThree,Team Beta,Sentinel,Cypher,14,17,6,7,32,2650,Loss,36
