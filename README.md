@@ -6,9 +6,9 @@ FRAGMETRICS is a VALORANT-focused performance analytics and data engineering pla
 
 Built using **React, TypeScript, Vite, ECharts, Python, FastAPI, Pandas and NumPy**, it combines personal match analytics, ETL data processing, performance intelligence and professional VCT esports exploration.
 
-<img width="1897" height="382" alt="Screenshot 2026-12-11 181026" src="https://github.com/user-attachments/assets/61c35a12-654c-4a3b-8f2d-ce122f413454" />
- 
+<img width="1870" height="392" alt="image" src="https://github.com/user-attachments/assets/d64cbaf9-8a1d-414a-892c-36ac7e54cbb9" />
 
+ 
 ## ☆ Project Objective
 
 FRAGMETRICS combines data engineering, statistical analysis and competitive gaming to demonstrate how raw gaming data can be transformed into structured information, actionable insights and meaningful performance reports.
