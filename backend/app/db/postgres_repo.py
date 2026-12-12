@@ -64,7 +64,10 @@ class PostgresRepository:
         if not cfg.postgres_configured:
             return {"applied": False, "reason": "DATABASE_URL not configured"}
 
-        sql = MIGRATION_FILE.read_text(encoding="utf-8")
+        sql = "\n\n".join(
+            p.read_text(encoding="utf-8")
+            for p in sorted(MIGRATION_FILE.parent.glob("*.sql"))
+        )
         try:
             with self._get_conn(cfg) as conn:
                 with conn.transaction():
@@ -333,6 +336,11 @@ class PostgresRepository:
         except Exception:
             logger.exception("Failed saving PostgreSQL user preferences")
             return False
+
+    def open_auth_connection(self, settings: Optional[Settings] = None):
+        """Return a PostgreSQL connection configured for auth/session/2FA queries."""
+        cfg = settings or get_settings()
+        return self._get_conn(cfg)
 
 
 postgres_repo = PostgresRepository()

@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 from app.config import get_settings
+from app.core.auth_store import auth_store
 from app.db.postgres_repo import postgres_repo
 
 router = APIRouter(prefix="/api", tags=["health"])
@@ -21,4 +22,5 @@ def health_check() -> dict:
             "postgres": pg["configured"] and pg["connected"],
         },
         "postgres": pg,
+        "auth_storage": auth_store.storage_status(settings),
     }

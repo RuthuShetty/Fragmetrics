@@ -308,3 +308,285 @@ def test_security_totp_qr_recovery_sessions_preferences_and_support(tmp_path: Pa
         json={"current_password": "a", "new_password": "Password22", "confirm_password": "Password22"},
     )
     assert res_chg.status_code == 404
+
+
+def test_2fa_rate_limiting_isolation_cookie_and_guest_rejection(tmp_path: Path, monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+    from app.core import auth_store as auth_module
+    from app.core.auth_store import AuthStore, compute_totp
+    from app.main import app
+
+    db_file = tmp_path / "isolation.db"
+    store = AuthStore(db_path=db_file)
+    cfg = _make_settings(tmp_path, app_env="development")
+
+    # Helper to create verified accounts cleanly
+    def create_verified_user(email: str, password: str) -> str:
+        reg = store.register(email, password, password, settings=cfg)
+        ver = store.verify_email(email, reg["dev_only_verification_code"], settings=cfg)
+        return ver["session_token"]
+
+    tok_a = create_verified_user("alpha@example.com", "AlphaPass1")
+    tok_b = create_verified_user("bravo@example.com", "BravoPass1")
+
+    # 1. Guest & unauthenticated requests must be rejected with 401 on 2FA & session endpoints
+    guest = store.start_guest(settings=cfg)
+    guest_tok = guest["session_token"]
+    for bad_tok in (None, guest_tok, "nonexistent-token-123"):
+        for fn in (
+            lambda t: store.setup_two_factor(t, settings=cfg),
+            lambda t: store.list_active_sessions(t, settings=cfg),
+            lambda t: store.revoke_other_sessions(t, settings=cfg),
+        ):
+            try:
+                fn(bad_tok)
+                assert False, f"Expected 401 for token={bad_tok}"
+            except Exception as exc:
+                assert getattr(exc, "status_code", None) == 401
+
+    # 2. Cross-account session isolation (bravo cannot revoke alpha's session; each lists only own sessions)
+    alpha_sessions = store.list_active_sessions(tok_a, settings=cfg)
+    bravo_sessions = store.list_active_sessions(tok_b, settings=cfg)
+    assert len(alpha_sessions) == 1 and len(bravo_sessions) == 1
+    assert alpha_sessions[0]["session_id"] != bravo_sessions[0]["session_id"]
+    try:
+        store.revoke_session_by_id(tok_b, alpha_sessions[0]["session_id"], settings=cfg)
+        assert False, "Account B must not revoke Account A session"
+    except Exception as exc:
+        assert getattr(exc, "status_code", None) == 404
+
+    # 3. 2FA verification rate limiting on setup & challenge login (5th failure -> 429)
+    setup_a = store.setup_two_factor(tok_a, settings=cfg)
+    for attempt in range(5):
+        try:
+            store.enable_two_factor(tok_a, "000000", settings=cfg)
+            assert False, "Invalid TOTP must be rejected"
+        except Exception as exc:
+            expected = 429 if attempt == 4 else 400
+            assert getattr(exc, "status_code", None) == expected
+
+    # Unlock after lockout window expires & finish enabling 2FA cleanly
+    with sqlite3.connect(str(db_file)) as conn:
+        conn.execute("UPDATE users SET totp_attempts = 0, totp_locked_until = 0 WHERE email = ?", ("alpha@example.com",))
+        conn.commit()
+    valid_a = compute_totp(setup_a["secret"])
+    enabled_a = store.enable_two_factor(tok_a, valid_a, settings=cfg)
+    assert enabled_a["enabled"] is True
+
+    # Brute forcing a 2FA login challenge invalidates the challenge & locks out (429)
+    chal = store.login("alpha@example.com", "AlphaPass1", settings=cfg)
+    assert chal["status"] == "two_factor_required"
+    for attempt in range(5):
+        try:
+            store.verify_two_factor_login(chal["challenge_token"], "000000", settings=cfg)
+            assert False, "Invalid 2FA login code must be rejected"
+        except Exception as exc:
+            expected = 429 if attempt == 4 else 401
+            assert getattr(exc, "status_code", None) == expected
+
+    # Unlock and verify TestClient HttpOnly cookie + header auth flow end-to-end
+    with sqlite3.connect(str(db_file)) as conn:
+        conn.execute("UPDATE users SET totp_attempts = 0, totp_locked_until = 0 WHERE email = ?", ("alpha@example.com",))
+        conn.commit()
+
+    monkeypatch.setattr(auth_module, "auth_store", store)
+    from app.api import routes_auth
+    monkeypatch.setattr(routes_auth, "auth_store", store)
+    monkeypatch.setattr(routes_auth, "SESSION_TTL_DAYS", 7)
+    monkeypatch.setattr("app.config.get_settings", lambda: cfg)
+    monkeypatch.setattr(auth_module, "get_settings", lambda: cfg)
+
+    client = TestClient(app)
+    r_guest = client.post("/api/auth/guest")
+    assert r_guest.status_code == 200
+    assert client.post("/api/auth/2fa/setup").status_code == 401
+
+    # Bravo signs in via HTTP -> gets HttpOnly fm_session cookie -> calls /sessions & /2fa/setup via cookie alone
+    r_login = client.post("/api/auth/login", json={"email": "bravo@example.com", "password": "BravoPass1"})
+    assert r_login.status_code == 200
+    assert "fm_session" in r_login.cookies
+
+    r_sess = client.get("/api/auth/sessions")
+    assert r_sess.status_code == 200
+    assert len(r_sess.json()["sessions"]) == 2
+
+    r_setup = client.post("/api/auth/2fa/setup")
+    assert r_setup.status_code == 200
+    assert r_setup.json()["qr_code_data_url"].startswith("data:image/png;base64,")
+
+    # Revoking session via API invalidates it immediately
+    sid_to_revoke = r_sess.json()["sessions"][0]["session_id"]
+    r_rev = client.delete(f"/api/auth/sessions/{sid_to_revoke}")
+    assert r_rev.status_code == 200
+    assert r_rev.json()["status"] == "revoked"
+    if r_rev.json()["logged_out_current"]:
+        assert client.get("/api/auth/sessions").status_code == 401
+
+
+def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkeypatch) -> None:
+    from app.core.auth_store import AuthStore, _translate_sql_to_postgres, compute_totp
+    from app.db.postgres_repo import postgres_repo
+
+    # 1. Verify SQL translator maps tables -> fm_* and ? -> %s cleanly
+    sql = "SELECT totp_secret FROM users WHERE email = ? AND totp_enabled = 1"
+    pg_sql = _translate_sql_to_postgres(sql)
+    assert pg_sql == "SELECT totp_secret FROM fm_users WHERE email = %s AND totp_enabled = 1"
+
+    # 2. Verify 002_init_auth_2fa.sql declares required PostgreSQL auth/2FA tables
+    mig_path = Path(__file__).resolve().parents[1] / "app" / "db" / "migrations" / "002_init_auth_2fa.sql"
+    mig_sql = mig_path.read_text(encoding="utf-8")
+    for table_name in (
+        "fm_users",
+        "fm_verification_codes",
+        "fm_sessions",
+        "fm_recovery_codes",
+        "fm_two_factor_challenges",
+    ):
+        assert table_name in mig_sql
+
+    # 3. Ephemeral Vercel guard when VERCEL=1 and DATABASE_URL is absent
+    ephemeral_store = AuthStore()
+    ephemeral_cfg = Settings(
+        _env_file=None,
+        app_env="production",
+        database_url="",
+        auth_secret_key="",
+    )
+    monkeypatch.setenv("VERCEL", "1")
+    diag = ephemeral_store.storage_status(ephemeral_cfg)
+    assert diag["backend"] == "ephemeral_serverless_sqlite"
+    assert diag["persistent"] is False
+    assert "DATABASE_URL" in diag["missing_config"]
+    try:
+        ephemeral_store.setup_two_factor("dummy-tok", settings=ephemeral_cfg)
+        assert False, "Must refuse 2FA setup on ephemeral serverless storage without DATABASE_URL"
+    except Exception as exc:
+        assert getattr(exc, "status_code", None) == 503
+
+    # 4. Simulate PostgreSQL backend routing via lightweight psycopg-compatible sqlite shim
+    pg_sim_db = sqlite3.connect(str(tmp_path / "pg_sim.db"), check_same_thread=False)
+    pg_sim_db.executescript(
+        """
+        CREATE TABLE fm_users (
+            email TEXT PRIMARY KEY,
+            password_hash TEXT NOT NULL,
+            password_salt TEXT NOT NULL,
+            is_verified INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            verified_at TEXT,
+            totp_secret TEXT,
+            pending_totp_secret TEXT,
+            totp_enabled INTEGER NOT NULL DEFAULT 0,
+            totp_attempts INTEGER NOT NULL DEFAULT 0,
+            totp_locked_until INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE fm_verification_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL,
+            purpose TEXT NOT NULL,
+            code_hash TEXT NOT NULL,
+            expires_at INTEGER NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            consumed INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        );
+        CREATE TABLE fm_sessions (
+            token TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL,
+            mode TEXT NOT NULL,
+            email TEXT,
+            display_name TEXT NOT NULL,
+            email_verified INTEGER NOT NULL DEFAULT 0,
+            expires_at INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            user_agent TEXT,
+            last_seen_at TEXT
+        );
+        CREATE TABLE fm_recovery_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL,
+            code_hash TEXT NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0,
+            used_at TEXT,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE fm_two_factor_challenges (
+            token_hash TEXT PRIMARY KEY,
+            email TEXT NOT NULL,
+            expires_at INTEGER NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            consumed INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        );
+        """
+    )
+
+    class _FakePgCursor:
+        def __init__(self, conn: sqlite3.Connection) -> None:
+            self._conn = conn
+            self._last_cur = None
+
+        def execute(self, query: str, params=()) -> "_FakePgCursor":
+            sqlite_q = query.replace("%s", "?")
+            self._last_cur = self._conn.execute(sqlite_q, params)
+            return self
+
+        def fetchone(self):
+            row = self._last_cur.fetchone() if self._last_cur else None
+            return dict(row) if row is not None else None
+
+        def fetchall(self):
+            rows = self._last_cur.fetchall() if self._last_cur else []
+            return [dict(r) for r in rows]
+
+        @property
+        def rowcount(self) -> int:
+            return self._last_cur.rowcount if self._last_cur else 0
+
+    class _FakePgConn:
+        def __init__(self, inner: sqlite3.Connection) -> None:
+            self._inner = inner
+            self._inner.row_factory = sqlite3.Row
+
+        def cursor(self, row_factory=None) -> _FakePgCursor:
+            return _FakePgCursor(self._inner)
+
+        def commit(self) -> None:
+            self._inner.commit()
+
+        def rollback(self) -> None:
+            self._inner.rollback()
+
+        def close(self) -> None:
+            pass
+
+    pg_store = AuthStore()
+    pg_cfg = Settings(
+        _env_file=None,
+        app_env="development",
+        database_url="postgresql://user:pass@localhost:5432/fragmetrics_test",
+        auth_secret_key="pg-test-secret",
+    )
+    pg_store._initialised_pg_urls.add(pg_cfg.database_url)
+    monkeypatch.setattr(postgres_repo, "open_auth_connection", lambda settings=None: _FakePgConn(pg_sim_db))
+
+    diag_pg = pg_store.storage_status(pg_cfg)
+    assert diag_pg["backend"] == "postgresql" and diag_pg["persistent"] is True
+
+    reg = pg_store.register("pguser@example.com", "PgSecret1", "PgSecret1", settings=pg_cfg)
+    ver = pg_store.verify_email("pguser@example.com", reg["dev_only_verification_code"], settings=pg_cfg)
+    tok = ver["session_token"]
+
+    setup = pg_store.setup_two_factor(tok, settings=pg_cfg)
+    enabled = pg_store.enable_two_factor(tok, compute_totp(setup["secret"]), settings=pg_cfg)
+    assert enabled["enabled"] is True
+
+    # Simulate fresh serverless instance (new AuthStore) reading the same PostgreSQL tables
+    fresh_instance_store = AuthStore()
+    fresh_instance_store._initialised_pg_urls.add(pg_cfg.database_url)
+    status = fresh_instance_store.get_status(tok, settings=pg_cfg)
+    assert status["session"] is not None
+    assert status["session"]["email"] == "pguser@example.com"
+    assert status["session"]["two_factor_enabled"] is True
+    assert len(fresh_instance_store.list_active_sessions(tok, settings=pg_cfg)) == 1
+    pg_sim_db.close()

@@ -57,6 +57,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
   try {
     response = await fetch(buildApiUrl(path), {
       ...init,
+      credentials: "include",
       signal: controller.signal,
       headers: {
         ...getAuthSessionHeader(),
@@ -118,6 +119,15 @@ export interface PostgresStatus {
   message: string;
 }
 
+export interface AuthStorageInfo {
+  backend: "postgresql" | "local_sqlite" | "ephemeral_serverless_sqlite" | string;
+  persistent: boolean;
+  database_url_configured: boolean;
+  auth_secret_configured: boolean;
+  missing_config: string[];
+  notice: string;
+}
+
 export interface HealthStatus {
   status: string;
   service: string;
@@ -125,6 +135,7 @@ export interface HealthStatus {
   game_scope?: string;
   providers_configured: Record<string, boolean>;
   postgres?: PostgresStatus;
+  auth_storage?: AuthStorageInfo;
 }
 
 export interface CanonicalFieldDef {
@@ -303,6 +314,7 @@ export async function downloadDatasetExport(
   let response: Response;
   try {
     response = await fetch(buildApiUrl(`/api/datasets/${datasetId}/export/${fmt}`), {
+      credentials: "include",
       headers: getAuthSessionHeader(),
     });
   } catch {
@@ -409,6 +421,7 @@ export interface AuthStatusResponse {
   smtp_configured: boolean;
   app_env: string;
   dev_verification_available: boolean;
+  auth_storage?: AuthStorageInfo;
   email_delivery_notice: string;
   session: AuthSessionInfo | null;
 }

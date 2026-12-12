@@ -39,8 +39,50 @@ CODE_TTL_SECONDS = 600  # 10 minutes
 CODE_RESEND_COOLDOWN_SECONDS = 20
 CODE_HOURLY_LIMIT = 5
 MAX_CODE_ATTEMPTS = 5
+MAX_2FA_ATTEMPTS = 5
+TWO_FA_LOCKOUT_SECONDS = 300  # 5 minutes
 SESSION_TTL_DAYS = 7
+TWO_FA_CHALLENGE_TTL_SECONDS = 300
+RECOVERY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PBKDF2_ITERATIONS = 310_000
+
+_PG_TABLE_PATTERN = re.compile(
+    r"\b(users|verification_codes|sessions|recovery_codes|two_factor_challenges|user_preferences)\b"
+)
+
+
+def _translate_sql_to_postgres(sql: str) -> str:
+    translated = _PG_TABLE_PATTERN.sub(lambda m: f"fm_{m.group(1)}", sql)
+    return translated.replace("?", "%s")
+
+
+class _PostgresAuthConnection:
+    """Thin context-managed wrapper exposing sqlite3-like execute/commit over psycopg dict_row cursors."""
+
+    def __init__(self, pg_conn: Any, dict_row_factory: Any) -> None:
+        self._conn = pg_conn
+        self._row_factory = dict_row_factory
+
+    def __enter__(self) -> "_PostgresAuthConnection":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        try:
+            if exc_type is not None:
+                self._conn.rollback()
+            else:
+                self._conn.commit()
+        finally:
+            self._conn.close()
+
+    def execute(self, sql: str, params: Tuple[Any, ...] = ()) -> Any:
+        pg_sql = _translate_sql_to_postgres(sql)
+        cur = self._conn.cursor(row_factory=self._row_factory)
+        cur.execute(pg_sql, params)
+        return cur
+
+    def commit(self) -> None:
+        self._conn.commit()
 
 _KEYSTORE_CACHE: Dict[str, bytes] = {}
 RECOVERY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -297,8 +339,102 @@ class AuthStore:
     def __init__(self, db_path: Optional[Path] = None) -> None:
         self._explicit_db_path = db_path
         self._initialised_paths: set[str] = set()
+        self._initialised_pg_urls: set[str] = set()
 
-    def _conn(self, settings: Settings) -> sqlite3.Connection:
+    def _use_postgres(self, settings: Settings) -> bool:
+        return self._explicit_db_path is None and settings.postgres_configured
+
+    def is_ephemeral_serverless(self, settings: Optional[Settings] = None) -> bool:
+        cfg = settings or get_settings()
+        return bool(os.environ.get("VERCEL")) and not self._use_postgres(cfg) and self._explicit_db_path is None
+
+    def storage_status(self, settings: Optional[Settings] = None) -> Dict[str, Any]:
+        cfg = settings or get_settings()
+        pg_ok = bool(cfg.postgres_configured)
+        vercel = bool(os.environ.get("VERCEL"))
+        if self._use_postgres(cfg):
+            backend = "postgresql"
+            persistent = True
+            missing: List[str] = []
+            notice = "Authentication sessions, TOTP secrets, and backup recovery codes persist in PostgreSQL."
+        elif vercel and self._explicit_db_path is None:
+            backend = "ephemeral_serverless_sqlite"
+            persistent = False
+            missing = ["DATABASE_URL"]
+            notice = (
+                "DATABASE_URL is not configured on this Vercel serverless deployment. "
+                "SQLite /tmp storage resets across instances — configure PostgreSQL (DATABASE_URL) in Vercel to persist sessions and 2FA."
+            )
+        else:
+            backend = "local_sqlite"
+            persistent = True
+            missing = []
+            notice = "Using local disk SQLite authentication storage."
+        if vercel and not cfg.auth_secret_key.strip() and "AUTH_SECRET_KEY" not in missing:
+            missing.append("AUTH_SECRET_KEY")
+        return {
+            "backend": backend,
+            "persistent": persistent,
+            "database_url_configured": pg_ok,
+            "auth_secret_configured": bool(cfg.auth_secret_key.strip()),
+            "missing_config": missing,
+            "notice": notice,
+        }
+
+    def _require_persistent_2fa_storage(self, settings: Settings) -> None:
+        if self.is_ephemeral_serverless(settings):
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Persistent PostgreSQL storage (DATABASE_URL) is required on Vercel before enabling 2FA "
+                    "so secrets and recovery codes cannot be lost across serverless instances. "
+                    "Add DATABASE_URL in Vercel Environment Variables."
+                ),
+            )
+
+    def _init_pg_schema(self, pg_conn: Any) -> None:
+        migrations_dir = Path(__file__).resolve().parents[1] / "db" / "migrations"
+        for fname in ("001_init_valorant_etl.sql", "002_init_auth_2fa.sql"):
+            fpath = migrations_dir / fname
+            if fpath.exists():
+                sql_script = fpath.read_text(encoding="utf-8")
+                statements = []
+                for chunk in sql_script.split(";"):
+                    lines = [ln for ln in chunk.splitlines() if not ln.strip().startswith("--")]
+                    stmt = "\n".join(lines).strip()
+                    if stmt:
+                        statements.append(stmt)
+                with pg_conn.cursor() as cur:
+                    for stmt in statements:
+                        cur.execute(stmt)
+        pg_conn.commit()
+
+    def _conn(self, settings: Settings) -> Any:
+        if self._use_postgres(settings):
+            from psycopg.rows import dict_row
+            from app.db.postgres_repo import postgres_repo
+
+            try:
+                pg_conn = postgres_repo.open_auth_connection(settings)
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Persistent PostgreSQL authentication database is configured but unreachable. Verify DATABASE_URL.",
+                ) from exc
+
+            pg_key = settings.database_url.strip()
+            if pg_key not in self._initialised_pg_urls:
+                try:
+                    self._init_pg_schema(pg_conn)
+                except Exception as exc:
+                    pg_conn.close()
+                    raise HTTPException(
+                        status_code=503,
+                        detail=f"Failed initializing PostgreSQL authentication tables: {type(exc).__name__}.",
+                    ) from exc
+                self._initialised_pg_urls.add(pg_key)
+            return _PostgresAuthConnection(pg_conn, dict_row)
+
         path = self._explicit_db_path or _default_db_path(settings)
         path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(path), check_same_thread=False)
@@ -361,6 +497,7 @@ class AuthStore:
                 token_hash TEXT PRIMARY KEY,
                 email TEXT NOT NULL,
                 expires_at INTEGER NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
                 consumed INTEGER NOT NULL DEFAULT 0,
                 created_at INTEGER NOT NULL
             );
@@ -374,6 +511,14 @@ class AuthStore:
             conn.execute("ALTER TABLE users ADD COLUMN pending_totp_secret TEXT")
         if "totp_enabled" not in user_cols:
             conn.execute("ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0")
+        if "totp_attempts" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN totp_attempts INTEGER NOT NULL DEFAULT 0")
+        if "totp_locked_until" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN totp_locked_until INTEGER NOT NULL DEFAULT 0")
+
+        ch_cols = {r[1] for r in conn.execute("PRAGMA table_info(two_factor_challenges)").fetchall()}
+        if "attempts" not in ch_cols:
+            conn.execute("ALTER TABLE two_factor_challenges ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
 
         sess_cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "session_id" not in sess_cols:
@@ -695,6 +840,7 @@ class AuthStore:
             "smtp_configured": cfg.smtp_configured,
             "app_env": cfg.app_env,
             "dev_verification_available": cfg.dev_verification_enabled,
+            "auth_storage": self.storage_status(cfg),
             "email_delivery_notice": (
                 "SMTP email delivery is configured."
                 if cfg.smtp_configured
@@ -837,7 +983,7 @@ class AuthStore:
 
     def _verify_totp_or_recovery(
         self,
-        conn: sqlite3.Connection,
+        conn: Any,
         cfg: Settings,
         email: str,
         encrypted_totp_secret: Optional[str],
@@ -848,8 +994,61 @@ class AuthStore:
             return True
         return self._consume_recovery_code(conn, cfg, email, code)
 
+    def _assert_not_2fa_locked(self, user_row: Any) -> None:
+        now_ts = _now_ts()
+        locked_until = int(user_row["totp_locked_until"] or 0)
+        if locked_until > now_ts:
+            wait_s = locked_until - now_ts
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed 2FA attempts. Wait {wait_s}s before trying again.",
+            )
+
+    def _reset_2fa_attempts(self, conn: Any, email: str) -> None:
+        conn.execute(
+            "UPDATE users SET totp_attempts = 0, totp_locked_until = 0 WHERE email = ?",
+            (email,),
+        )
+
+    def _record_2fa_failure(
+        self,
+        conn: Any,
+        email: str,
+        user_row: Any,
+        status_code: int = 401,
+        label: str = "Invalid 6-digit authenticator code.",
+    ) -> None:
+        now_ts = _now_ts()
+        prev_locked = int(user_row["totp_locked_until"] or 0)
+        base_attempts = 0 if (prev_locked and prev_locked <= now_ts) else int(user_row["totp_attempts"] or 0)
+        new_attempts = base_attempts + 1
+        if new_attempts >= MAX_2FA_ATTEMPTS:
+            lock_until = now_ts + TWO_FA_LOCKOUT_SECONDS
+            conn.execute(
+                "UPDATE users SET totp_attempts = ?, totp_locked_until = ? WHERE email = ?",
+                (new_attempts, lock_until, email),
+            )
+            conn.commit()
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    f"Too many failed 2FA attempts ({MAX_2FA_ATTEMPTS}/{MAX_2FA_ATTEMPTS}). "
+                    f"Verification paused for {TWO_FA_LOCKOUT_SECONDS // 60} minutes."
+                ),
+            )
+        conn.execute(
+            "UPDATE users SET totp_attempts = ?, totp_locked_until = 0 WHERE email = ?",
+            (new_attempts, email),
+        )
+        conn.commit()
+        remaining = MAX_2FA_ATTEMPTS - new_attempts
+        raise HTTPException(
+            status_code=status_code,
+            detail=f"{label} ({remaining} attempts remaining).",
+        )
+
     def _create_two_factor_challenge(
-        self, conn: sqlite3.Connection, email: str
+        self, conn: Any, email: str
     ) -> str:
         now_ts = _now_ts()
         conn.execute("DELETE FROM two_factor_challenges WHERE expires_at <= ? OR consumed = 1", (now_ts,))
@@ -857,8 +1056,8 @@ class AuthStore:
         token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
         conn.execute(
             """
-            INSERT INTO two_factor_challenges (token_hash, email, expires_at, consumed, created_at)
-            VALUES (?, ?, ?, 0, ?)
+            INSERT INTO two_factor_challenges (token_hash, email, expires_at, attempts, consumed, created_at)
+            VALUES (?, ?, ?, 0, 0, ?)
             """,
             (token_hash, email, now_ts + TWO_FA_CHALLENGE_TTL_SECONDS, now_ts),
         )
@@ -880,7 +1079,7 @@ class AuthStore:
 
         with self._conn(cfg) as conn:
             user = conn.execute(
-                "SELECT email, password_hash, password_salt, is_verified, totp_secret, totp_enabled FROM users WHERE email = ?",
+                "SELECT email, password_hash, password_salt, is_verified, totp_secret, totp_enabled, totp_attempts, totp_locked_until FROM users WHERE email = ?",
                 (norm_email,),
             ).fetchone()
             if not user or not verify_password(password, user["password_hash"], user["password_salt"]):
@@ -894,6 +1093,7 @@ class AuthStore:
 
             two_fa_enabled = bool(user["totp_enabled"] and user["totp_secret"])
             if two_fa_enabled:
+                self._assert_not_2fa_locked(user)
                 if not totp_code or not str(totp_code).strip():
                     challenge_token = self._create_two_factor_challenge(conn, norm_email)
                     return {
@@ -903,8 +1103,14 @@ class AuthStore:
                         "message": "Two-factor authentication is enabled. Enter your 6-digit authenticator code or a single-use backup recovery code.",
                     }
                 if not self._verify_totp_or_recovery(conn, cfg, norm_email, user["totp_secret"], str(totp_code)):
-                    conn.commit()
-                    raise HTTPException(status_code=401, detail="Invalid or expired two-factor authentication code.")
+                    self._record_2fa_failure(
+                        conn,
+                        norm_email,
+                        user,
+                        status_code=401,
+                        label="Invalid or expired two-factor authentication code.",
+                    )
+                self._reset_2fa_attempts(conn, norm_email)
 
             display_name = norm_email.split("@", 1)[0]
             return self._create_session(
@@ -936,7 +1142,7 @@ class AuthStore:
         now_ts = _now_ts()
         with self._conn(cfg) as conn:
             challenge = conn.execute(
-                "SELECT token_hash, email, expires_at, consumed FROM two_factor_challenges WHERE token_hash = ?",
+                "SELECT token_hash, email, expires_at, attempts, consumed FROM two_factor_challenges WHERE token_hash = ?",
                 (token_hash,),
             ).fetchone()
             if not challenge or bool(challenge["consumed"]):
@@ -954,19 +1160,35 @@ class AuthStore:
 
             email = str(challenge["email"]).lower().strip()
             user = conn.execute(
-                "SELECT email, is_verified, totp_secret, totp_enabled FROM users WHERE email = ?",
+                "SELECT email, is_verified, totp_secret, totp_enabled, totp_attempts, totp_locked_until FROM users WHERE email = ?",
                 (email,),
             ).fetchone()
             if not user or not bool(user["is_verified"]) or not bool(user["totp_enabled"]) or not user["totp_secret"]:
                 raise HTTPException(status_code=401, detail="Two-factor configuration unavailable for this account.")
 
+            self._assert_not_2fa_locked(user)
+
             if not self._verify_totp_or_recovery(conn, cfg, email, user["totp_secret"], cleaned_code):
-                conn.commit()
-                raise HTTPException(
+                ch_attempts = int(challenge["attempts"] or 0) + 1
+                if ch_attempts >= MAX_2FA_ATTEMPTS:
+                    conn.execute(
+                        "UPDATE two_factor_challenges SET attempts = ?, consumed = 1 WHERE token_hash = ?",
+                        (ch_attempts, token_hash),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE two_factor_challenges SET attempts = ? WHERE token_hash = ?",
+                        (ch_attempts, token_hash),
+                    )
+                self._record_2fa_failure(
+                    conn,
+                    email,
+                    user,
                     status_code=401,
-                    detail="Invalid or already used authenticator / backup recovery code.",
+                    label="Invalid or already used authenticator / backup recovery code.",
                 )
 
+            self._reset_2fa_attempts(conn, email)
             conn.execute("UPDATE two_factor_challenges SET consumed = 1 WHERE token_hash = ?", (token_hash,))
             display_name = email.split("@", 1)[0]
             return self._create_session(
@@ -1107,6 +1329,7 @@ class AuthStore:
 
     def setup_two_factor(self, token: Optional[str], settings: Optional[Settings] = None) -> dict:
         cfg = settings or get_settings()
+        self._require_persistent_2fa_storage(cfg)
         email = self._require_authenticated_email(token, cfg)
         with self._conn(cfg) as conn:
             user = conn.execute(
@@ -1141,6 +1364,7 @@ class AuthStore:
         self, token: Optional[str], password: Optional[str] = None, settings: Optional[Settings] = None
     ) -> dict:
         cfg = settings or get_settings()
+        self._require_persistent_2fa_storage(cfg)
         email = self._require_authenticated_email(token, cfg)
         with self._conn(cfg) as conn:
             user = conn.execute(
@@ -1179,14 +1403,16 @@ class AuthStore:
         self, token: Optional[str], code: str, settings: Optional[Settings] = None
     ) -> dict:
         cfg = settings or get_settings()
+        self._require_persistent_2fa_storage(cfg)
         email = self._require_authenticated_email(token, cfg)
         with self._conn(cfg) as conn:
             user = conn.execute(
-                "SELECT pending_totp_secret, totp_secret, totp_enabled FROM users WHERE email = ?",
+                "SELECT pending_totp_secret, totp_secret, totp_enabled, totp_attempts, totp_locked_until FROM users WHERE email = ?",
                 (email,),
             ).fetchone()
             if not user:
                 raise HTTPException(status_code=404, detail="Account not found.")
+            self._assert_not_2fa_locked(user)
             candidate_encrypted = user["pending_totp_secret"] or (
                 user["totp_secret"] if not bool(user["totp_enabled"]) else None
             )
@@ -1202,11 +1428,17 @@ class AuthStore:
 
             plain_secret = _decrypt_totp_secret(cfg, candidate_encrypted)
             if not plain_secret or not verify_totp_code(plain_secret, code):
-                raise HTTPException(status_code=400, detail="Invalid 6-digit authenticator code.")
+                self._record_2fa_failure(
+                    conn,
+                    email,
+                    user,
+                    status_code=400,
+                    label="Invalid 6-digit authenticator code.",
+                )
 
             final_encrypted = _encrypt_totp_secret(cfg, plain_secret)
             conn.execute(
-                "UPDATE users SET totp_secret = ?, pending_totp_secret = NULL, totp_enabled = 1 WHERE email = ?",
+                "UPDATE users SET totp_secret = ?, pending_totp_secret = NULL, totp_enabled = 1, totp_attempts = 0, totp_locked_until = 0 WHERE email = ?",
                 (final_encrypted, email),
             )
             recovery_codes = self._generate_and_store_recovery_codes(conn, cfg, email)
@@ -1230,6 +1462,7 @@ class AuthStore:
         self, token: Optional[str], password: str, settings: Optional[Settings] = None
     ) -> dict:
         cfg = settings or get_settings()
+        self._require_persistent_2fa_storage(cfg)
         email = self._require_authenticated_email(token, cfg)
         if not password:
             raise HTTPException(status_code=400, detail="Enter your account password to generate new backup recovery codes.")
@@ -1267,18 +1500,24 @@ class AuthStore:
             raise HTTPException(status_code=400, detail="Enter your account password to disable 2FA.")
         with self._conn(cfg) as conn:
             user = conn.execute(
-                "SELECT password_hash, password_salt, totp_secret, totp_enabled FROM users WHERE email = ?",
+                "SELECT password_hash, password_salt, totp_secret, totp_enabled, totp_attempts, totp_locked_until FROM users WHERE email = ?",
                 (email,),
             ).fetchone()
             if not user or not verify_password(password, user["password_hash"], user["password_salt"]):
                 raise HTTPException(status_code=401, detail="Password is incorrect.")
             if not bool(user["totp_enabled"]) or not user["totp_secret"]:
                 raise HTTPException(status_code=400, detail="Two-factor authentication is not currently enabled.")
+            self._assert_not_2fa_locked(user)
             if not self._verify_totp_or_recovery(conn, cfg, email, user["totp_secret"], code):
-                conn.commit()
-                raise HTTPException(status_code=400, detail="Invalid 6-digit authenticator code or backup recovery code.")
+                self._record_2fa_failure(
+                    conn,
+                    email,
+                    user,
+                    status_code=400,
+                    label="Invalid 6-digit authenticator code or backup recovery code.",
+                )
             conn.execute(
-                "UPDATE users SET totp_enabled = 0, totp_secret = NULL, pending_totp_secret = NULL WHERE email = ?",
+                "UPDATE users SET totp_enabled = 0, totp_secret = NULL, pending_totp_secret = NULL, totp_attempts = 0, totp_locked_until = 0 WHERE email = ?",
                 (email,),
             )
             conn.execute("DELETE FROM recovery_codes WHERE email = ?", (email,))
@@ -1380,21 +1619,24 @@ class AuthStore:
         }
 
     def _read_preferences_conn(
-        self, conn: sqlite3.Connection, email: str, cfg: Settings
+        self, conn: Any, email: str, cfg: Settings
     ) -> Dict[str, Any]:
         from app.db.postgres_repo import postgres_repo
 
-        if cfg.postgres_configured:
+        if self._use_postgres(cfg):
             pg_prefs = postgres_repo.get_user_preferences(email, settings=cfg)
             if pg_prefs is not None:
                 return normalise_user_preferences(pg_prefs)
+            return default_user_preferences()
         row = conn.execute(
             "SELECT preferences_json FROM user_preferences WHERE email = ?",
             (email,),
         ).fetchone()
         if row and row["preferences_json"]:
             try:
-                return normalise_user_preferences(json.loads(row["preferences_json"]))
+                raw_pref = row["preferences_json"]
+                parsed = raw_pref if isinstance(raw_pref, dict) else json.loads(raw_pref)
+                return normalise_user_preferences(parsed)
             except Exception:
                 pass
         return default_user_preferences()
@@ -1416,7 +1658,7 @@ class AuthStore:
         return {
             "scope": "account",
             "persisted": True,
-            "storage": "postgresql" if cfg.postgres_configured else "sqlite",
+            "storage": "postgresql" if self._use_postgres(cfg) else "sqlite",
             "preferences": prefs,
         }
 
@@ -1428,25 +1670,32 @@ class AuthStore:
         cfg = settings or get_settings()
         email = self._require_authenticated_email(token, cfg)
         normalised = normalise_user_preferences(raw_prefs)
-        with self._conn(cfg) as conn:
-            conn.execute(
-                """
-                INSERT INTO user_preferences (email, preferences_json, updated_at)
-                VALUES (?, ?, ?)
-                ON CONFLICT(email) DO UPDATE SET
-                    preferences_json = excluded.preferences_json,
-                    updated_at = excluded.updated_at
-                """,
-                (email, json.dumps(normalised), _now().isoformat()),
-            )
-            conn.commit()
-        pg_saved = False
-        if cfg.postgres_configured:
+        if self._use_postgres(cfg):
             pg_saved = postgres_repo.save_user_preferences(email, normalised, settings=cfg)
+            if not pg_saved:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Failed persisting preferences to PostgreSQL.",
+                )
+            storage = "postgresql"
+        else:
+            with self._conn(cfg) as conn:
+                conn.execute(
+                    """
+                    INSERT INTO user_preferences (email, preferences_json, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(email) DO UPDATE SET
+                        preferences_json = excluded.preferences_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (email, json.dumps(normalised), _now().isoformat()),
+                )
+                conn.commit()
+            storage = "sqlite"
         return {
             "scope": "account",
             "persisted": True,
-            "storage": "postgresql" if pg_saved else "sqlite",
+            "storage": storage,
             "preferences": normalised,
         }
 

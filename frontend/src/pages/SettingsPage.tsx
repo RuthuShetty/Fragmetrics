@@ -19,6 +19,7 @@ import { useDataset } from "../state/DatasetContext";
 import type { ThemeMode } from "../theme/tokens";
 import {
   API_BASE_URL,
+  ApiError,
   deleteDatasetSession,
   disableTwoFactor,
   enableTwoFactor,
@@ -185,7 +186,7 @@ function CollapsibleSettingsCard({
 
 export default function SettingsPage() {
   const { themeMode, resolvedTheme, setThemeMode } = useTheme();
-  const { session, refreshStatus, logout } = useAuth();
+  const { session, statusMeta, refreshStatus, logout } = useAuth();
   const { session: activeDataset, resetAll } = useDataset();
 
   const [health, setHealth] = useState<HealthStatus | null>(null);
@@ -195,10 +196,12 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const isAuth = session?.mode === "authenticated";
+  const authStorage = health?.auth_storage ?? statusMeta?.auth_storage ?? null;
 
   // 5.1 Account & Security states
   const [twoFaSetup, setTwoFaSetup] = useState<TwoFactorSetupResponse | null>(null);
   const [twoFaCode, setTwoFaCode] = useState("");
+  const [twoFaVerificationFailed, setTwoFaVerificationFailed] = useState(false);
   const [issuedRecoveryCodes, setIssuedRecoveryCodes] = useState<string[] | null>(null);
   const [showRegenSetup, setShowRegenSetup] = useState(false);
   const [regenSetupPwd, setRegenSetupPwd] = useState("");
@@ -210,6 +213,7 @@ export default function SettingsPage() {
   const [twoFaBusy, setTwoFaBusy] = useState(false);
 
   const [activeSessions, setActiveSessions] = useState<ActiveSessionRecord[]>([]);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [confirmRevokeSessionId, setConfirmRevokeSessionId] = useState<string | null>(null);
   const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
   const [sessionsBusy, setSessionsBusy] = useState(false);
@@ -260,7 +264,7 @@ export default function SettingsPage() {
       } else {
         setPrefs(mergePreferences(res.preferences));
         setPrefsScope(
-          res.storage === "postgres"
+          res.storage === "postgresql" || res.storage === "postgres"
             ? "Account Database (POSTGRES — synced)"
             : "Account Storage (Server SQLite — session-bound unless PostgreSQL is configured)"
         );
@@ -292,13 +296,21 @@ export default function SettingsPage() {
   const loadSessions = async () => {
     if (!isAuth) {
       setActiveSessions([]);
+      setSessionsError(null);
       return;
     }
+    setSessionsError(null);
     try {
       const res = await fetchActiveSessions();
       setActiveSessions(res.sessions);
-    } catch {
+    } catch (err: unknown) {
       setActiveSessions([]);
+      const msg =
+        err instanceof Error ? err.message : "Unable to load active sessions from server.";
+      setSessionsError(msg);
+      if (err instanceof ApiError && err.status === 401) {
+        await refreshStatus();
+      }
     }
   };
 
@@ -316,6 +328,7 @@ export default function SettingsPage() {
   // Handlers
   const handleStartTwoFaSetup = async () => {
     clearFeedback();
+    setTwoFaVerificationFailed(false);
     setTwoFaBusy(true);
     try {
       const res = await setupTwoFactor();
@@ -323,7 +336,11 @@ export default function SettingsPage() {
       setTwoFaCode("");
       setNotice(res.message);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Unable to initiate 2FA setup.");
+      const msg = err instanceof Error ? err.message : "Unable to initiate 2FA setup.";
+      setError(msg);
+      if (err instanceof ApiError && err.status === 401) {
+        await refreshStatus();
+      }
     } finally {
       setTwoFaBusy(false);
     }
@@ -331,6 +348,7 @@ export default function SettingsPage() {
 
   const handleRegenerateUnverifiedSetup = async () => {
     clearFeedback();
+    setTwoFaVerificationFailed(false);
     setTwoFaBusy(true);
     try {
       const res = await regenerateTwoFactorSetup();
@@ -347,6 +365,7 @@ export default function SettingsPage() {
   const handleRegenerateActiveSetup = async (e: FormEvent) => {
     e.preventDefault();
     clearFeedback();
+    setTwoFaVerificationFailed(false);
     setTwoFaBusy(true);
     try {
       const res = await regenerateTwoFactorSetup(regenSetupPwd);
@@ -365,18 +384,24 @@ export default function SettingsPage() {
   const handleEnableTwoFa = async (e: FormEvent) => {
     e.preventDefault();
     clearFeedback();
+    setTwoFaVerificationFailed(false);
     setTwoFaBusy(true);
     try {
       const res = await enableTwoFactor(twoFaCode.trim());
       setTwoFaSetup(null);
       setTwoFaCode("");
+      setTwoFaVerificationFailed(false);
       if (res.recovery_codes && res.recovery_codes.length > 0) {
         setIssuedRecoveryCodes(res.recovery_codes);
       }
       await refreshStatus();
       setNotice(res.message);
     } catch (err: unknown) {
+      setTwoFaVerificationFailed(true);
       setError(err instanceof Error ? err.message : "Failed to verify 2FA code.");
+      if (err instanceof ApiError && err.status === 401 && err.message.includes("session required")) {
+        await refreshStatus();
+      }
     } finally {
       setTwoFaBusy(false);
     }
@@ -403,6 +428,7 @@ export default function SettingsPage() {
   const handleDisableTwoFa = async (e: FormEvent) => {
     e.preventDefault();
     clearFeedback();
+    setTwoFaVerificationFailed(false);
     setTwoFaBusy(true);
     try {
       const res = await disableTwoFactor(disablePwd, disableCode.trim());
@@ -410,10 +436,12 @@ export default function SettingsPage() {
       setDisableCode("");
       setConfirmDisable2fa(false);
       setTwoFaSetup(null);
+      setTwoFaVerificationFailed(false);
       setIssuedRecoveryCodes(null);
       await refreshStatus();
       setNotice(res.message);
     } catch (err: unknown) {
+      setTwoFaVerificationFailed(true);
       setError(err instanceof Error ? err.message : "Failed to disable 2FA.");
     } finally {
       setTwoFaBusy(false);
@@ -627,6 +655,17 @@ export default function SettingsPage() {
                   <span className="fm-tag">
                     EMAIL SMTP: {health.providers_configured.email_smtp ? "CONFIGURED" : "DEV MODE"}
                   </span>
+                  {authStorage && (
+                    <span
+                      className="fm-tag"
+                      style={{
+                        color: authStorage.persistent ? "var(--status-good)" : "var(--status-warn)",
+                        borderColor: authStorage.persistent ? "var(--border-subtle)" : "var(--status-warn)",
+                      }}
+                    >
+                      AUTH STORAGE: {authStorage.backend.toUpperCase()}
+                    </span>
+                  )}
                   <span className="fm-tag">
                     API: {API_BASE_URL}
                   </span>
@@ -686,8 +725,53 @@ export default function SettingsPage() {
           </div>
         ) : (
           <div style={{ display: "grid", gap: "16px" }}>
+            {authStorage && !authStorage.persistent && (
+              <div
+                role="alert"
+                data-testid="twofa-persistence-warning"
+                className="fm-panel-elevated"
+                style={{
+                  padding: "12px 14px",
+                  borderColor: "var(--status-warn)",
+                  display: "grid",
+                  gap: "6px",
+                }}
+              >
+                <div className="mono" style={{ fontSize: "11px", color: "var(--status-warn)", fontWeight: 700 }}>
+                  SETUP REQUIRED — EPHEMERAL SERVERLESS STORAGE DETECTED
+                </div>
+                <div style={{ fontSize: "12.5px", color: "var(--text-secondary)", lineHeight: 1.45 }}>
+                  {authStorage.notice}
+                  {authStorage.missing_config.length > 0 && (
+                    <> Missing Vercel environment variables: <strong>{authStorage.missing_config.join(", ")}</strong>.</>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Two-Factor Authentication (RFC 6238 TOTP) */}
             <div className="fm-panel-elevated" style={{ padding: "16px", display: "grid", gap: "12px" }}>
+              {(() => {
+                const twoFaState = twoFaVerificationFailed
+                  ? "VERIFICATION FAILED"
+                  : twoFaSetup
+                    ? twoFaCode.trim().length > 0 || twoFaBusy
+                      ? "PENDING VERIFICATION"
+                      : "SETUP REQUIRED"
+                    : session.two_factor_enabled
+                      ? "ENABLED"
+                      : authStorage && !authStorage.persistent
+                        ? "SETUP REQUIRED"
+                        : "DISABLED";
+                const stateColor =
+                  twoFaState === "ENABLED"
+                    ? "var(--status-good)"
+                    : twoFaState === "VERIFICATION FAILED"
+                      ? "var(--status-bad)"
+                      : twoFaState === "PENDING VERIFICATION" || twoFaState === "SETUP REQUIRED"
+                        ? "var(--status-warn)"
+                        : "var(--text-muted)";
+                return (
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
                 <div>
                   <div className="mono" style={{ fontSize: "11px", fontWeight: 600 }}>
@@ -697,9 +781,9 @@ export default function SettingsPage() {
                     Status:{" "}
                     <strong
                       data-testid="twofa-status-label"
-                      style={{ color: session.two_factor_enabled ? "var(--status-good)" : "var(--text-muted)" }}
+                      style={{ color: stateColor }}
                     >
-                      {session.two_factor_enabled ? "ENABLED" : "DISABLED"}
+                      {twoFaState}
                     </strong>
                     {session.two_factor_enabled && (
                       <span className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginLeft: "10px" }}>
@@ -711,7 +795,12 @@ export default function SettingsPage() {
 
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                   {!session.two_factor_enabled && !twoFaSetup && (
-                    <button type="button" className="fm-btn fm-btn-primary" disabled={twoFaBusy} onClick={() => void handleStartTwoFaSetup()}>
+                    <button
+                      type="button"
+                      className="fm-btn fm-btn-primary"
+                      disabled={twoFaBusy}
+                      onClick={() => void handleStartTwoFaSetup()}
+                    >
                       Enable 2FA
                     </button>
                   )}
@@ -760,6 +849,8 @@ export default function SettingsPage() {
                   )}
                 </div>
               </div>
+                );
+              })()}
 
               {showRegenSetup && session.two_factor_enabled && (
                 <form onSubmit={handleRegenerateActiveSetup} style={{ display: "grid", gap: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
@@ -880,7 +971,10 @@ export default function SettingsPage() {
                           placeholder="6-digit authenticator code"
                           style={{ maxWidth: "220px" }}
                           value={twoFaCode}
-                          onChange={(e) => setTwoFaCode(e.target.value)}
+                          onChange={(e) => {
+                            setTwoFaCode(e.target.value);
+                            if (twoFaVerificationFailed) setTwoFaVerificationFailed(false);
+                          }}
                           required
                         />
                         <button type="submit" className="fm-btn fm-btn-primary" disabled={twoFaBusy}>
@@ -896,7 +990,15 @@ export default function SettingsPage() {
                             Regenerate QR
                           </button>
                         )}
-                        <button type="button" className="fm-btn" onClick={() => setTwoFaSetup(null)}>
+                        <button
+                          type="button"
+                          className="fm-btn"
+                          onClick={() => {
+                            setTwoFaSetup(null);
+                            setTwoFaCode("");
+                            setTwoFaVerificationFailed(false);
+                          }}
+                        >
                           Cancel
                         </button>
                       </div>
@@ -988,13 +1090,23 @@ export default function SettingsPage() {
                       placeholder="6-digit TOTP or recovery code"
                       style={{ maxWidth: "220px" }}
                       value={disableCode}
-                      onChange={(e) => setDisableCode(e.target.value)}
+                      onChange={(e) => {
+                        setDisableCode(e.target.value);
+                        if (twoFaVerificationFailed) setTwoFaVerificationFailed(false);
+                      }}
                       required
                     />
                     <button type="submit" className="fm-btn fm-btn-primary" disabled={twoFaBusy}>
                       Confirm Disable 2FA
                     </button>
-                    <button type="button" className="fm-btn" onClick={() => setConfirmDisable2fa(false)}>
+                    <button
+                      type="button"
+                      className="fm-btn"
+                      onClick={() => {
+                        setConfirmDisable2fa(false);
+                        setTwoFaVerificationFailed(false);
+                      }}
+                    >
                       Cancel
                     </button>
                   </div>
@@ -1046,6 +1158,31 @@ export default function SettingsPage() {
                 )}
               </div>
 
+              {sessionsError && (
+                <div
+                  role="alert"
+                  data-testid="active-sessions-error"
+                  style={{
+                    padding: "10px 12px",
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--status-bad)",
+                    borderRadius: "4px",
+                    fontSize: "12.5px",
+                    color: "var(--status-bad)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span>Unable to retrieve active sessions: {sessionsError}</span>
+                  <button type="button" className="fm-btn" style={{ fontSize: "11px", padding: "4px 9px" }} onClick={() => void loadSessions()}>
+                    Retry
+                  </button>
+                </div>
+              )}
+
               <div style={{ display: "grid", gap: "6px" }}>
                 {activeSessions.map((s) => (
                   <div
@@ -1071,6 +1208,7 @@ export default function SettingsPage() {
                       </div>
                       <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginTop: "2px" }}>
                         {s.user_agent} · Created: {new Date(s.created_at).toLocaleString()}
+                        {s.last_seen_at ? ` · Last active: ${new Date(s.last_seen_at).toLocaleString()}` : ""}
                       </div>
                     </div>
 

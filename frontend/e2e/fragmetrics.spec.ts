@@ -1,4 +1,38 @@
+import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
+
+function computeRfc6238Totp(base32Secret: string): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const cleaned = base32Secret.replace(/=+$/, "").toUpperCase();
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (const ch of cleaned) {
+    const idx = alphabet.indexOf(ch);
+    if (idx === -1) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  const counter = Math.floor(Date.now() / 1000 / 30);
+  const buf = Buffer.alloc(8);
+  buf.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
+  buf.writeUInt32BE(counter >>> 0, 4);
+  const hmac = crypto.createHmac("sha1", Buffer.from(bytes)).update(buf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const code =
+    (((hmac[offset] & 0x7f) << 24) |
+      ((hmac[offset + 1] & 0xff) << 16) |
+      ((hmac[offset + 2] & 0xff) << 8) |
+      (hmac[offset + 3] & 0xff)) %
+    1_000_000;
+  return String(code).padStart(6, "0");
+}
 
 test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhanced Settings E2E", () => {
   test("1. Browser Title 'FRAGMETRICS', Left Hero + Right Clove Cutout, Balanced Navigation & Reload Scroll-Top", async ({
@@ -365,5 +399,98 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     expect(Math.abs(boxPersisted!.width - boxAfter!.width)).toBeLessThanOrEqual(4);
 
     expect(consoleErrors).toEqual([]);
+  });
+
+  test("5. Full TOTP 2FA Lifecycle, Explicit UI States, Recovery Code, Active Sessions & Refresh Persistence", async ({
+    page,
+  }) => {
+    const testEmail = `e2e_2fa_${Date.now()}@example.com`;
+    const testPwd = "Valorant2FA!";
+    const backendDir = path.resolve(process.cwd(), "../backend");
+
+    // Seed verified test account directly in local backend AuthStore (bypasses real SMTP inbox dependency cleanly)
+    execFileSync(
+      "python",
+      [
+        "-c",
+        `from app.core.auth_store import auth_store, hash_password, _now; from app.config import get_settings; cfg=get_settings(); h,s=hash_password("${testPwd}");\nwith auth_store._conn(cfg) as c:\n  c.execute("INSERT OR REPLACE INTO users (email,password_hash,password_salt,is_verified,created_at,verified_at,totp_enabled) VALUES (?,?,?,1,?,?,0)", ("${testEmail}",h,s,_now().isoformat(),_now().isoformat()))\n  c.commit()`,
+      ],
+      { cwd: backendDir }
+    );
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/login");
+
+      // Sign in via real UI
+      await page.getByPlaceholder("player@domain.com").fill(testEmail);
+      await page.locator('input[type="password"]').first().fill(testPwd);
+      await page.locator('button[type="submit"]').click();
+      await expect(page).toHaveURL(/\/app\/personal-analytics/, { timeout: 15000 });
+
+      // Navigate to Settings -> inspect DISABLED + ACTIVE SESSIONS (1)
+      await page.getByRole("link", { name: "Settings", exact: true }).click();
+      await expect(page).toHaveURL(/\/app\/settings/);
+      await expect(page.getByTestId("twofa-status-label")).toHaveText("DISABLED");
+      await expect(page.getByText(/ACTIVE SESSIONS \(1\)/i)).toBeVisible();
+      await expect(page.getByTestId("active-sessions-error")).toHaveCount(0);
+
+      // Click Enable 2FA -> SETUP REQUIRED -> QR code & manual secret key displayed
+      await page.getByRole("button", { name: /Enable 2FA/i }).click();
+      await expect(page.getByTestId("twofa-status-label")).toHaveText("SETUP REQUIRED");
+      await expect(page.getByTestId("totp-qr-image")).toBeVisible();
+      const secretKey = ((await page.getByTestId("totp-secret-key").textContent()) ?? "").trim();
+      expect(secretKey.length).toBeGreaterThanOrEqual(16);
+
+      // Typing code shows PENDING VERIFICATION; wrong code shows VERIFICATION FAILED
+      const totpInput = page.getByPlaceholder("6-digit authenticator code");
+      await totpInput.fill("000000");
+      await expect(page.getByTestId("twofa-status-label")).toHaveText("PENDING VERIFICATION");
+      await page.getByRole("button", { name: /Verify & Enable 2FA/i }).click();
+      await expect(page.getByTestId("twofa-status-label")).toHaveText("VERIFICATION FAILED");
+      await expect(page.getByRole("alert").first()).toContainText(/Invalid 6-digit authenticator code/i);
+
+      // Enter valid RFC 6238 code -> ENABLED + 8 recovery codes shown
+      const validCode = computeRfc6238Totp(secretKey);
+      await totpInput.fill(validCode);
+      await page.getByRole("button", { name: /Verify & Enable 2FA/i }).click();
+      await expect(page.getByTestId("twofa-status-label")).toHaveText("ENABLED", { timeout: 10000 });
+      await expect(page.getByTestId("recovery-codes-panel")).toBeVisible();
+
+      const recoveryCodeElements = page.locator('[data-testid="recovery-codes-panel"] code');
+      expect(await recoveryCodeElements.count()).toBe(8);
+      const firstRecovery = ((await recoveryCodeElements.first().textContent()) ?? "").trim();
+
+      // Reload page -> still on Settings & 2FA status remains ENABLED cleanly
+      await page.reload();
+      await expect(page.getByTestId("twofa-status-label")).toHaveText("ENABLED", { timeout: 10000 });
+
+      // Logout & sign back in -> requires 2FA verification -> recovery code works once cleanly
+      await page.getByRole("link", { name: new RegExp(testEmail.split("@")[0], "i") }).click();
+      await expect(page).toHaveURL(/\/login/);
+      await page.getByRole("button", { name: /Log Out/i }).click();
+      await page.getByPlaceholder("player@domain.com").fill(testEmail);
+      await page.locator('input[type="password"]').first().fill(testPwd);
+      await page.locator('button[type="submit"]').click();
+      await expect(page.getByText(/2FA VERIFICATION/i)).toBeVisible({ timeout: 10000 });
+
+      // Submit recovery code once -> authenticates cleanly
+      await page.getByPlaceholder("123456 or XXXX-XXXX").fill(firstRecovery);
+      await page.getByRole("button", { name: /VERIFY 2FA & SIGN IN/i }).click();
+      await expect(page).toHaveURL(/\/app\/personal-analytics/, { timeout: 10000 });
+
+      // Navigate to Settings & confirm remaining recovery codes decremented to 7
+      await page.getByRole("link", { name: "Settings", exact: true }).click();
+      await expect(page.getByText(/Recovery codes remaining: 7/i)).toBeVisible({ timeout: 10000 });
+    } finally {
+      execFileSync(
+        "python",
+        [
+          "-c",
+          `from app.core.auth_store import auth_store; from app.config import get_settings; cfg=get_settings();\nwith auth_store._conn(cfg) as c:\n  c.execute("DELETE FROM sessions WHERE email=?", ("${testEmail}",))\n  c.execute("DELETE FROM recovery_codes WHERE email=?", ("${testEmail}",))\n  c.execute("DELETE FROM two_factor_challenges WHERE email=?", ("${testEmail}",))\n  c.execute("DELETE FROM users WHERE email=?", ("${testEmail}",))\n  c.commit()`,
+        ],
+        { cwd: backendDir }
+      );
+    }
   });
 });

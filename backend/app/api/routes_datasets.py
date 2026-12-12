@@ -1,8 +1,10 @@
 """Dataset upload, ownership, ETL execution, cleaning preview, PostgreSQL persistence, and export routes."""
 
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, File, Header, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel
+
+from app.api.routes_auth import resolve_request_session
 
 from app.config import get_settings
 from app.core.auth_store import auth_store
@@ -159,8 +161,8 @@ def run_postgres_migrations() -> dict:
 
 
 @router.get("/my")
-def list_my_datasets(x_fm_session: Optional[str] = Header(default=None)) -> dict:
-    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(x_fm_session)
+def list_my_datasets(session_token: Optional[str] = Depends(resolve_request_session)) -> dict:
+    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token)
     in_memory = [
         {
             "dataset_id": r.dataset_id,
@@ -205,12 +207,12 @@ async def upload_dataset(
     file: UploadFile = File(...),
     sheet_name: Optional[str] = Query(default=None),
     game_id: Optional[str] = Query(default=None),
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
     if game_id and game_id.lower().strip() not in SUPPORTED_GAME_IDS:
         raise HTTPException(status_code=400, detail=f"Unsupported game_id: {game_id}")
 
-    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(x_fm_session)
+    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token)
     settings = get_settings()
     filename = file.filename or "uploaded_dataset.csv"
     raw_bytes = await file.read()
@@ -248,9 +250,9 @@ async def upload_dataset(
 @router.get("/{dataset_id}")
 def get_dataset_state(
     dataset_id: str,
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(x_fm_session)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
     return _serialize_record(record)
 
@@ -259,9 +261,9 @@ def get_dataset_state(
 def select_excel_sheet(
     dataset_id: str,
     sheet_name: str = Query(...),
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(x_fm_session)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
     if not record.sheet_names:
         raise HTTPException(status_code=400, detail="Active dataset is not a multi-sheet workbook.")
@@ -300,9 +302,9 @@ class MappingUpdateRequest(BaseModel):
 def update_mapping_and_validate(
     dataset_id: str,
     body: MappingUpdateRequest,
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(x_fm_session)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
 
     gid = body.confirmed_game.lower().strip()
@@ -349,9 +351,9 @@ class ProcessDatasetRequest(BaseModel):
 def preview_cleaning(
     dataset_id: str,
     body: ProcessDatasetRequest,
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(x_fm_session)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
     return build_cleaning_preview(
         record.raw_df,
@@ -367,9 +369,9 @@ def preview_cleaning(
 def process_and_standardise(
     dataset_id: str,
     body: ProcessDatasetRequest,
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(x_fm_session)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
 
     run = execute_etl_pipeline(
@@ -393,9 +395,9 @@ def process_and_standardise(
 def export_dataset(
     dataset_id: str,
     fmt: str,
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> Response:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(x_fm_session)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
 
     if fmt == "csv":
@@ -432,9 +434,9 @@ def export_dataset(
 @router.delete("/{dataset_id}")
 def delete_dataset(
     dataset_id: str,
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(x_fm_session)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
     dataset_store.delete(record.dataset_id)
     return {"deleted": True, "dataset_id": dataset_id}

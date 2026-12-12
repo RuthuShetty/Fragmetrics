@@ -1,9 +1,10 @@
 """Settings, Analytics Preferences, Notification Toggles, and Support endpoints."""
 
 from typing import Any, Dict, Literal, Optional
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from app.api.routes_auth import resolve_request_session
 from app.core.auth_store import auth_store
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -24,25 +25,25 @@ class SupportSubmissionRequest(BaseModel):
 
 
 @router.get("/preferences")
-def get_preferences(x_fm_session: Optional[str] = Header(default=None)) -> dict:
-    return auth_store.get_preferences(x_fm_session)
+def get_preferences(session_token: Optional[str] = Depends(resolve_request_session)) -> dict:
+    return auth_store.get_preferences(session_token)
 
 
 @router.put("/preferences")
 def update_preferences(
     body: PreferencesUpdateRequest,
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
-    return auth_store.save_preferences(x_fm_session, body.model_dump())
+    return auth_store.save_preferences(session_token, body.model_dump())
 
 
 @router.post("/support")
 def submit_support_report(
     body: SupportSubmissionRequest,
-    x_fm_session: Optional[str] = Header(default=None),
+    session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
     return auth_store.submit_support_report(
-        x_fm_session,
+        session_token,
         category=body.category,
         subject=body.subject,
         message=body.message,
