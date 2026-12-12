@@ -58,7 +58,11 @@ def _now_ts() -> int:
 def _default_db_path(settings: Settings) -> Path:
     if settings.auth_db_path.strip():
         return Path(settings.auth_db_path.strip())
-    return Path(__file__).resolve().parents[2] / "fragmetrics_auth.db"
+    local_dir = Path(__file__).resolve().parents[2]
+    # On Vercel Python serverless (/var/task is read-only), SQLite must use writable temp storage
+    if os.environ.get("VERCEL") or not os.access(local_dir, os.W_OK):
+        return Path("/tmp/fragmetrics_auth.db")
+    return local_dir / "fragmetrics_auth.db"
 
 
 def _stable_keystore_bytes(settings: Settings) -> bytes:

@@ -283,6 +283,7 @@ def select_excel_sheet(
     record.standardised = False
     record.transformed_entities = None
     _populate_profile_and_suggestions(record, forced_game_id=prev_game)
+    dataset_store.persist(record)
     return _serialize_record(record)
 
 
@@ -334,6 +335,7 @@ def update_mapping_and_validate(
     record.validation_warnings = warnings
     record.processing_status = "error" if errors else "validated"
     run_initial_extract_profile_stages(record)
+    dataset_store.persist(record)
     return _serialize_record(record)
 
 
@@ -383,6 +385,7 @@ def process_and_standardise(
             status_code=400,
             detail=f"Cannot process dataset due to {len(errs)} blocking error(s): {msg}",
         )
+    dataset_store.persist(record)
     return _serialize_record(record)
 
 

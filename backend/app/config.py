@@ -14,7 +14,8 @@ class Settings(BaseSettings):
     app_version: str = "2.1.0"
     app_env: str = "development"
     max_upload_mb: int = 100
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,https://fragmetrics.vercel.app"
+    cors_origin_regex: str = r"^https://fragmetrics(?:-[a-z0-9-]+)?\.vercel\.app$"
     cache_ttl_seconds: int = 300
 
     # PostgreSQL persistent dataset storage (backend env only)

@@ -21,12 +21,17 @@ def create_app() -> FastAPI:
         description="VALORANT Personal Analytics, Data Engineering Pipeline & VCT Intelligence API",
     )
 
+    allow_origins = [o for o in settings.cors_origin_list if o != "*"]
+    origin_regex = settings.cors_origin_regex.strip() or None
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origin_list,
+        allow_origins=allow_origins,
+        allow_origin_regex=origin_regex,
         allow_credentials=True,
-        allow_methods=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
+        expose_headers=["Content-Disposition"],
     )
 
     app.include_router(health_router)

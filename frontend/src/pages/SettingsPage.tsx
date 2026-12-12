@@ -18,6 +18,7 @@ import { useAuth } from "../state/AuthContext";
 import { useDataset } from "../state/DatasetContext";
 import type { ThemeMode } from "../theme/tokens";
 import {
+  API_BASE_URL,
   deleteDatasetSession,
   disableTwoFactor,
   enableTwoFactor,
@@ -42,6 +43,44 @@ import { GameLogo } from "../components/GameEmblem";
 import { ScrollSection } from "../components/ScrollReveal";
 
 const GUEST_PREFS_STORAGE_KEY = "fragmetrics_guest_preferences_v1";
+const LOCAL_PREFS_STORAGE_KEY = "fragmetrics_local_preferences_v1";
+
+function mergePreferences(raw: Partial<UserPreferencesPayload>): UserPreferencesPayload {
+  return {
+    ...DEFAULT_PREFS,
+    ...raw,
+    visible_metric_cards: {
+      ...DEFAULT_PREFS.visible_metric_cards,
+      ...(raw.visible_metric_cards ?? {}),
+    },
+    notifications: {
+      ...DEFAULT_PREFS.notifications,
+      ...(raw.notifications ?? {}),
+    },
+  };
+}
+
+function readLocalPreferences(): UserPreferencesPayload | null {
+  try {
+    const raw =
+      localStorage.getItem(LOCAL_PREFS_STORAGE_KEY) ??
+      localStorage.getItem(GUEST_PREFS_STORAGE_KEY);
+    if (!raw) return null;
+    return mergePreferences(JSON.parse(raw) as Partial<UserPreferencesPayload>);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalPreferences(nextPrefs: UserPreferencesPayload): void {
+  try {
+    const serialized = JSON.stringify(nextPrefs);
+    localStorage.setItem(LOCAL_PREFS_STORAGE_KEY, serialized);
+    localStorage.setItem(GUEST_PREFS_STORAGE_KEY, serialized);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const DEFAULT_PREFS: UserPreferencesPayload = {
   default_dashboard: "/app/personal-analytics",
@@ -150,6 +189,8 @@ export default function SettingsPage() {
   const { session: activeDataset, resetAll } = useDataset();
 
   const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [healthChecking, setHealthChecking] = useState(true);
+  const [healthError, setHealthError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -189,37 +230,49 @@ export default function SettingsPage() {
   const [supportMessage, setSupportMessage] = useState("");
   const [supportBusy, setSupportBusy] = useState(false);
 
+  const checkBackendHealth = async () => {
+    setHealthChecking(true);
+    setHealthError(null);
+    try {
+      const h = await fetchHealth();
+      setHealth(h);
+    } catch (err: unknown) {
+      setHealth(null);
+      setHealthError(
+        err instanceof Error ? err.message : `Unable to reach backend API (${API_BASE_URL}).`
+      );
+    } finally {
+      setHealthChecking(false);
+    }
+  };
+
   useEffect(() => {
-    fetchHealth().then(setHealth).catch(() => setHealth(null));
+    void checkBackendHealth();
   }, []);
 
   const loadPreferences = async () => {
     try {
       const res = await fetchUserPreferences();
       if (res.scope === "guest_temporary") {
-        try {
-          const cached = localStorage.getItem(GUEST_PREFS_STORAGE_KEY);
-          if (cached) {
-            const parsed = JSON.parse(cached) as Partial<UserPreferencesPayload>;
-            setPrefs({
-              ...DEFAULT_PREFS,
-              ...parsed,
-              visible_metric_cards: { ...DEFAULT_PREFS.visible_metric_cards, ...(parsed.visible_metric_cards ?? {}) },
-              notifications: { ...DEFAULT_PREFS.notifications, ...(parsed.notifications ?? {}) },
-            });
-          } else {
-            setPrefs(res.preferences);
-          }
-        } catch {
-          setPrefs(res.preferences);
-        }
-        setPrefsScope("Temporary Guest Session (Browser Storage)");
+        const local = readLocalPreferences();
+        setPrefs(local ?? mergePreferences(res.preferences));
+        setPrefsScope("Browser Local Storage (Guest session — survives refresh, local only)");
       } else {
-        setPrefs(res.preferences);
-        setPrefsScope(`Persisted to Account (${res.storage.toUpperCase()})`);
+        setPrefs(mergePreferences(res.preferences));
+        setPrefsScope(
+          res.storage === "postgres"
+            ? "Account Database (POSTGRES — synced)"
+            : "Account Storage (Server SQLite — session-bound unless PostgreSQL is configured)"
+        );
       }
     } catch {
-      setPrefsScope("Unable to load preferences from server");
+      const local = readLocalPreferences();
+      setPrefs(local ?? DEFAULT_PREFS);
+      setPrefsScope(
+        local
+          ? "Browser Local Fallback (Server unavailable — loaded saved local preferences)"
+          : "Browser Local Fallback (Server unavailable — changes save locally in this browser only)"
+      );
     }
   };
 
@@ -406,17 +459,30 @@ export default function SettingsPage() {
     clearFeedback();
     setPrefsBusy(true);
     try {
+      writeLocalPreferences(nextPrefs);
       if (!isAuth) {
-        localStorage.setItem(GUEST_PREFS_STORAGE_KEY, JSON.stringify(nextPrefs));
         setPrefs(nextPrefs);
-        setPrefsScope("Temporary Guest Session (Browser Storage)");
-        setNotice(`${actionLabel} (Stored temporarily for Guest session.)`);
+        setPrefsScope("Browser Local Storage (Guest session — survives refresh, local only)");
+        setNotice(`${actionLabel} (Stored locally in this browser for your Guest session.)`);
         return;
       }
-      const res = await saveUserPreferences(nextPrefs);
-      setPrefs(res.preferences);
-      setPrefsScope(`Persisted to Account (${res.storage.toUpperCase()})`);
-      setNotice(`${actionLabel} Synced to your account.`);
+      try {
+        const res = await saveUserPreferences(nextPrefs);
+        setPrefs(mergePreferences(res.preferences));
+        setPrefsScope(
+          res.storage === "postgres"
+            ? "Account Database (POSTGRES — synced)"
+            : "Account Storage (Server SQLite)"
+        );
+        setNotice(`${actionLabel} Synced to your account.`);
+      } catch (err: unknown) {
+        setPrefs(nextPrefs);
+        setPrefsScope("Browser Local Fallback (Server unavailable — stored locally only, not cloud-synced)");
+        const reason = err instanceof Error ? err.message : "Backend unreachable";
+        setNotice(
+          `${actionLabel} Saved locally in your browser (server sync unavailable: ${reason}).`
+        );
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save preferences.");
     } finally {
@@ -545,20 +611,45 @@ export default function SettingsPage() {
               </Link>
             </div>
 
-            {health ? (
+            {healthChecking ? (
+              <div className="mono" style={{ fontSize: "12px", color: "var(--text-muted)", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
+                Checking connection to {API_BASE_URL}...
+              </div>
+            ) : health ? (
               <div style={{ display: "grid", gap: "10px", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+                  <span className="fm-tag" style={{ color: "var(--status-good)", borderColor: "var(--status-good)" }}>
+                    BACKEND: CONNECTED
+                  </span>
                   <span className="fm-tag">
                     Service: {health.service} v{health.version}
                   </span>
                   <span className="fm-tag">
                     EMAIL SMTP: {health.providers_configured.email_smtp ? "CONFIGURED" : "DEV MODE"}
                   </span>
+                  <span className="fm-tag">
+                    API: {API_BASE_URL}
+                  </span>
                 </div>
               </div>
             ) : (
-              <div className="mono" style={{ fontSize: "12px", color: "var(--status-warn)" }}>
-                Backend status unavailable — start FastAPI server on port 8000.
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
+                <div style={{ display: "grid", gap: "4px" }}>
+                  <span className="mono" style={{ fontSize: "12px", color: "var(--status-bad)", fontWeight: 700 }}>
+                    BACKEND: UNAVAILABLE
+                  </span>
+                  <span className="mono" style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+                    {healthError ?? `Unable to reach backend API (${API_BASE_URL}).`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="fm-btn"
+                  style={{ fontSize: "11px", padding: "5px 10px" }}
+                  onClick={() => void checkBackendHealth()}
+                >
+                  Retry Health Check
+                </button>
               </div>
             )}
           </section>

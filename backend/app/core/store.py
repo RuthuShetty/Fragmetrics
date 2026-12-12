@@ -2,8 +2,11 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 import hashlib
+import pickle
+import tempfile
 import uuid
 import pandas as pd
 from fastapi import HTTPException
@@ -59,6 +62,37 @@ class DatasetStore:
 
     def __init__(self) -> None:
         self._datasets: Dict[str, DatasetRecord] = {}
+        self._cache_dir = Path(tempfile.gettempdir()) / "fragmetrics_datasets"
+
+    def _safe_cache_path(self, dataset_id: str) -> Optional[Path]:
+        if not dataset_id or "/" in dataset_id or "\\" in dataset_id or ".." in dataset_id:
+            return None
+        return self._cache_dir / f"{dataset_id}.pkl"
+
+    def persist(self, record: DatasetRecord) -> None:
+        path = self._safe_cache_path(record.dataset_id)
+        if not path:
+            return
+        try:
+            self._cache_dir.mkdir(parents=True, exist_ok=True)
+            with path.open("wb") as fp:
+                pickle.dump(record, fp)
+        except Exception:
+            pass
+
+    def _try_load_cached(self, dataset_id: str) -> Optional[DatasetRecord]:
+        path = self._safe_cache_path(dataset_id)
+        if not path or not path.exists():
+            return None
+        try:
+            with path.open("rb") as fp:
+                loaded = pickle.load(fp)
+            if isinstance(loaded, DatasetRecord):
+                self._datasets[dataset_id] = loaded
+                return loaded
+        except Exception:
+            return None
+        return None
 
     def create(
         self,
@@ -90,13 +124,14 @@ class DatasetStore:
             file_hash=digest,
         )
         self._datasets[dataset_id] = record
+        self.persist(record)
         return record
 
     def get(self, dataset_id: str) -> Optional[DatasetRecord]:
-        return self._datasets.get(dataset_id)
+        return self._datasets.get(dataset_id) or self._try_load_cached(dataset_id)
 
     def get_authorized(self, dataset_id: str, owner_key: str, is_guest: bool) -> DatasetRecord:
-        record = self._datasets.get(dataset_id)
+        record = self.get(dataset_id)
         if not record:
             raise HTTPException(status_code=404, detail="Dataset session not found.")
         if not record.is_guest and record.owner_key != owner_key:
@@ -114,6 +149,12 @@ class DatasetStore:
         return [r for r in self._datasets.values() if not r.is_guest and r.owner_key == owner_key]
 
     def delete(self, dataset_id: str) -> bool:
+        path = self._safe_cache_path(dataset_id)
+        if path and path.exists():
+            try:
+                path.unlink()
+            except OSError:
+                pass
         return self._datasets.pop(dataset_id, None) is not None
 
 

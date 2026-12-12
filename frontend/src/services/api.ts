@@ -4,6 +4,13 @@ import type {
   DatasetSessionState,
 } from "../types/dataset";
 import type { GameId } from "../config/games";
+import {
+  API_BASE_URL,
+  buildApiUrl,
+  DEFAULT_REQUEST_TIMEOUT_MS,
+} from "../config/apiConfig";
+
+export { API_BASE_URL, buildApiUrl };
 
 const SESSION_STORAGE_KEY = "fragmetrics_auth_token";
 
@@ -29,27 +36,79 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      ...getAuthSessionHeader(),
-      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(init?.headers ?? {}),
-    },
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, DEFAULT_REQUEST_TIMEOUT_MS);
 
-  if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const data = (await response.json()) as ApiErrorPayload;
-      if (data?.detail) message = data.detail;
-    } catch {
-      // ignore non-json
+  const callerSignal = init?.signal;
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      globalThis.clearTimeout(timeoutId);
+      throw new DOMException("Aborted", "AbortError");
     }
-    throw new ApiError(response.status, message);
+    callerSignal.addEventListener("abort", onCallerAbort, { once: true });
   }
 
-  return (await response.json()) as T;
+  let response: Response;
+  try {
+    response = await fetch(buildApiUrl(path), {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        ...getAuthSessionHeader(),
+        ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      if (timedOut) {
+        throw new ApiError(408, "Request timed out while contacting the FRAGMETRICS backend API.");
+      }
+      throw err;
+    }
+    throw new ApiError(
+      0,
+      `Unable to reach the FRAGMETRICS backend API (${API_BASE_URL}). Verify network connectivity or backend status.`
+    );
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    callerSignal?.removeEventListener("abort", onCallerAbort);
+  }
+
+  const rawBody = await response.text();
+  let parsed: unknown = null;
+  if (rawBody) {
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!response.ok) {
+    const detail =
+      parsed && typeof parsed === "object" && "detail" in parsed
+        ? String((parsed as ApiErrorPayload).detail ?? "")
+        : "";
+    throw new ApiError(
+      response.status,
+      detail || `Request failed (${response.status})`
+    );
+  }
+
+  if (parsed === null) {
+    throw new ApiError(
+      response.status,
+      `Invalid response format returned by server (HTTP ${response.status}).`
+    );
+  }
+
+  return parsed as T;
 }
 
 export interface PostgresStatus {
@@ -85,7 +144,7 @@ export function fetchCanonicalFields(): Promise<{ fields: CanonicalFieldDef[] }>
 }
 
 export function getBlankTemplateUrl(gameId: GameId): string {
-  return `/api/datasets/template/${encodeURIComponent(gameId)}`;
+  return buildApiUrl(`/api/datasets/template/${encodeURIComponent(gameId)}`);
 }
 
 export function fetchPostgresStatus(): Promise<PostgresStatus> {
@@ -142,7 +201,8 @@ export function uploadDatasetFileWithProgress(
     const query = qs.toString() ? `?${qs.toString()}` : "";
 
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/datasets/upload${query}`);
+    xhr.open("POST", buildApiUrl(`/api/datasets/upload${query}`));
+    xhr.timeout = 60_000;
     const authHeaders = getAuthSessionHeader();
     Object.entries(authHeaders).forEach(([k, v]) => xhr.setRequestHeader(k, v));
 
@@ -163,7 +223,10 @@ export function uploadDatasetFileWithProgress(
         reject(new ApiError(xhr.status, `Upload failed (${xhr.status})`));
       }
     };
-    xhr.onerror = () => reject(new Error("Network error while uploading dataset."));
+    xhr.ontimeout = () =>
+      reject(new ApiError(408, "Dataset upload timed out. Verify file size and network connection."));
+    xhr.onerror = () =>
+      reject(new Error(`Network error while uploading dataset to ${API_BASE_URL}.`));
     xhr.send(form);
   });
 }
@@ -237,9 +300,14 @@ export async function downloadDatasetExport(
   fmt: "csv" | "xlsx" | "pdf" | "quality_json" | "pipeline_json" | "mapping" | "summary",
   fallbackName: string
 ): Promise<void> {
-  const response = await fetch(`/api/datasets/${datasetId}/export/${fmt}`, {
-    headers: getAuthSessionHeader(),
-  });
+  let response: Response;
+  try {
+    response = await fetch(buildApiUrl(`/api/datasets/${datasetId}/export/${fmt}`), {
+      headers: getAuthSessionHeader(),
+    });
+  } catch {
+    throw new ApiError(0, `Unable to reach export endpoint on ${API_BASE_URL}.`);
+  }
   if (!response.ok) {
     let detail = `Export failed (${response.status})`;
     try {
