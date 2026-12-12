@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS fm_sessions (
     expires_at BIGINT NOT NULL,
     access_expires_at BIGINT NOT NULL DEFAULT 0,
     refresh_token_hash TEXT,
+    prev_token TEXT,
+    prev_refresh_token_hash TEXT,
+    rotated_at BIGINT NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     user_agent TEXT,
     last_seen_at TEXT
@@ -52,12 +55,17 @@ CREATE TABLE IF NOT EXISTS fm_sessions (
 ALTER TABLE fm_sessions ADD COLUMN IF NOT EXISTS session_id TEXT;
 ALTER TABLE fm_sessions ADD COLUMN IF NOT EXISTS access_expires_at BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE fm_sessions ADD COLUMN IF NOT EXISTS refresh_token_hash TEXT;
+ALTER TABLE fm_sessions ADD COLUMN IF NOT EXISTS prev_token TEXT;
+ALTER TABLE fm_sessions ADD COLUMN IF NOT EXISTS prev_refresh_token_hash TEXT;
+ALTER TABLE fm_sessions ADD COLUMN IF NOT EXISTS rotated_at BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE fm_sessions ADD COLUMN IF NOT EXISTS user_agent TEXT;
 ALTER TABLE fm_sessions ADD COLUMN IF NOT EXISTS last_seen_at TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_fm_sessions_email ON fm_sessions (email);
 CREATE INDEX IF NOT EXISTS idx_fm_sessions_expires ON fm_sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_fm_sessions_refresh_hash ON fm_sessions (refresh_token_hash);
+CREATE INDEX IF NOT EXISTS idx_fm_sessions_prev_token ON fm_sessions (prev_token);
+CREATE INDEX IF NOT EXISTS idx_fm_sessions_prev_refresh_hash ON fm_sessions (prev_refresh_token_hash);
 
 CREATE TABLE IF NOT EXISTS fm_recovery_codes (
     id BIGSERIAL PRIMARY KEY,

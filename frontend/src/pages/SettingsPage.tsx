@@ -217,6 +217,7 @@ export default function SettingsPage() {
   const [twoFaBusy, setTwoFaBusy] = useState(false);
 
   const [activeSessions, setActiveSessions] = useState<ActiveSessionRecord[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [confirmRevokeSessionId, setConfirmRevokeSessionId] = useState<string | null>(null);
   const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
@@ -298,11 +299,13 @@ export default function SettingsPage() {
   };
 
   const loadSessions = async () => {
-    if (!isAuth) {
+    if (initializing || !isAuth) {
       setActiveSessions([]);
+      setSessionsLoading(false);
       setSessionsError(null);
       return;
     }
+    setSessionsLoading(true);
     setSessionsError(null);
     try {
       const res = await fetchActiveSessions();
@@ -315,6 +318,8 @@ export default function SettingsPage() {
       if (err instanceof ApiError && err.status === 401) {
         await refreshStatus();
       }
+    } finally {
+      setSessionsLoading(false);
     }
   };
 
@@ -1136,7 +1141,13 @@ export default function SettingsPage() {
             <div className="fm-panel-elevated" style={{ padding: "14px", display: "grid", gap: "10px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
                 <div className="mono" style={{ fontSize: "11px", fontWeight: 600 }}>
-                  ACTIVE SESSIONS ({activeSessions.length})
+                  ACTIVE SESSIONS (
+                  {sessionsLoading
+                    ? "LOADING..."
+                    : sessionsError
+                      ? "UNAVAILABLE"
+                      : activeSessions.length}
+                  )
                 </div>
 
                 {activeSessions.length > 1 && !confirmRevokeAll && (

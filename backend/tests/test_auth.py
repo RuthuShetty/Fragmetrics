@@ -530,6 +530,9 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
             expires_at INTEGER NOT NULL,
             access_expires_at INTEGER NOT NULL DEFAULT 0,
             refresh_token_hash TEXT,
+            prev_token TEXT,
+            prev_refresh_token_hash TEXT,
+            rotated_at INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL,
             user_agent TEXT,
             last_seen_at TEXT
@@ -707,6 +710,18 @@ def test_refresh_token_rotation_expiry_and_whitespace_email_login(tmp_path: Path
     assert r_status.json()["session_expired"] is False
     rotated_after_status = r_status.cookies.get("fm_refresh")
     assert rotated_after_status and rotated_after_status != second_refresh
+
+    # 3b. Concurrent /api/auth/status with previous access or refresh token within 15s grace window
+    # does NOT falsely wipe the user's session or emit Set-Cookie deletion
+    r_grace_tok = client.get("/api/auth/status", cookies={"fm_session": second_access})
+    assert r_grace_tok.status_code == 200
+    assert r_grace_tok.json()["session"]["email"] == "case.user@example.com"
+    assert r_grace_tok.json()["session_expired"] is False
+
+    r_grace_ref = client.get("/api/auth/status", cookies={"fm_refresh": second_refresh})
+    assert r_grace_ref.status_code == 200
+    assert r_grace_ref.json()["session"]["email"] == "case.user@example.com"
+    assert r_grace_ref.json()["session_expired"] is False
 
     # 4. Expired long-lived refresh window explicitly sets session_expired=True
     with sqlite3.connect(str(db_file)) as conn:

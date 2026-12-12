@@ -5,7 +5,7 @@ Email Account Authentication, 2FA TOTP, Active Sessions, Password Reset, and Gue
 import os
 from typing import Optional
 import urllib.parse
-from fastapi import APIRouter, Cookie, Depends, Header, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from app.core.auth_store import ACCESS_TOKEN_TTL_SECONDS, SESSION_TTL_DAYS, auth_store
@@ -37,6 +37,8 @@ def _is_https_request(request: Request) -> bool:
 
 
 def _is_cross_origin_browser(request: Request) -> bool:
+    if request.headers.get("x-fm-same-origin") == "1":
+        return False
     origin = request.headers.get("origin")
     if not origin:
         return False
@@ -77,7 +79,7 @@ def _set_auth_cookies(
             httponly=True,
             secure=secure,
             samesite=samesite,
-            path="/api/auth",
+            path="/api",
         )
 
 
@@ -90,6 +92,14 @@ def _clear_auth_cookies(response: Response, request: Request) -> None:
         secure=secure,
         samesite=samesite,
     )
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path="/api",
+        httponly=True,
+        secure=secure,
+        samesite=samesite,
+    )
+    # Clear any legacy /api/auth scoped cookie from earlier deployments
     response.delete_cookie(
         key=REFRESH_COOKIE_NAME,
         path="/api/auth",
@@ -168,7 +178,7 @@ def auth_status(
     rotated_refresh = status.pop("_rotated_refresh_token", None)
     if rotated_access and rotated_refresh:
         _set_auth_cookies(response, request, rotated_access, rotated_refresh)
-    elif status.get("session") is None and (
+    elif status.get("session") is None and status.get("session_expired") and (
         request.cookies.get(SESSION_COOKIE_NAME) or request.cookies.get(REFRESH_COOKIE_NAME)
     ):
         _clear_auth_cookies(response, request)
@@ -183,8 +193,9 @@ def refresh_auth_session(
 ) -> dict:
     try:
         result = auth_store.refresh_session(fm_refresh)
-    except Exception:
-        _clear_auth_cookies(response, request)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            _clear_auth_cookies(response, request)
         raise
     return _finalise_session_response(response, request, result)
 

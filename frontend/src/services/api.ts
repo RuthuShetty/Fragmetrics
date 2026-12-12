@@ -14,25 +14,59 @@ export { API_BASE_URL, buildApiUrl };
 
 export function getAuthSessionHeader(): Record<string, string> {
   // Authentication uses HttpOnly cookies (credentials: "include"); never read sensitive tokens from localStorage.
-  return {};
+  return API_BASE_URL === "" ? { "X-FM-Same-Origin": "1" } : {};
 }
 
-let pendingRefreshPromise: Promise<boolean> | null = null;
+const BOOTSTRAP_BYPASS_PREFIXES = [
+  "/api/auth/status",
+  "/api/auth/refresh",
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/verify-email",
+  "/api/auth/resend-code",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
+  "/api/auth/2fa/login-verify",
+  "/api/auth/guest",
+  "/api/auth/logout",
+  "/api/health",
+];
 
-async function attemptCookieRefresh(): Promise<boolean> {
+let bootstrapWaiterFn: (() => Promise<void>) | null = null;
+
+export function registerAuthBootstrapWaiter(waiter: (() => Promise<void>) | null): void {
+  bootstrapWaiterFn = waiter;
+}
+
+async function waitForAuthBootstrap(path: string): Promise<void> {
+  if (!bootstrapWaiterFn) return;
+  if (BOOTSTRAP_BYPASS_PREFIXES.some((prefix) => path.startsWith(prefix))) return;
+  await bootstrapWaiterFn();
+}
+
+type RefreshOutcome = "ok" | "unauthenticated" | "transient_error";
+
+let pendingRefreshPromise: Promise<RefreshOutcome> | null = null;
+
+async function attemptCookieRefresh(): Promise<RefreshOutcome> {
   if (pendingRefreshPromise) {
     return pendingRefreshPromise;
   }
-  pendingRefreshPromise = (async () => {
+  pendingRefreshPromise = (async (): Promise<RefreshOutcome> => {
     try {
       const res = await fetch(buildApiUrl("/api/auth/refresh"), {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getAuthSessionHeader(),
+        },
       });
-      return res.ok;
+      if (res.ok) return "ok";
+      if (res.status === 401 || res.status === 403) return "unauthenticated";
+      return "transient_error";
     } catch {
-      return false;
+      return "transient_error";
     } finally {
       pendingRefreshPromise = null;
     }
@@ -57,6 +91,8 @@ export async function apiRequest<T>(
   init?: RequestInit,
   _retried = false
 ): Promise<T> {
+  await waitForAuthBootstrap(path);
+
   const controller = new AbortController();
   let timedOut = false;
   const timeoutId = globalThis.setTimeout(() => {
@@ -126,9 +162,15 @@ export async function apiRequest<T>(
       path !== "/api/auth/2fa/login-verify" &&
       (detail.toLowerCase().includes("session") || !detail)
     ) {
-      const refreshed = await attemptCookieRefresh();
-      if (refreshed) {
+      const refreshOutcome = await attemptCookieRefresh();
+      if (refreshOutcome === "ok") {
         return apiRequest<T>(path, init, true);
+      }
+      if (refreshOutcome === "transient_error") {
+        throw new ApiError(
+          503,
+          "Temporary connection error while refreshing authentication session. Please retry."
+        );
       }
     }
     throw new ApiError(

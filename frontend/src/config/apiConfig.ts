@@ -25,9 +25,6 @@ export function normaliseApiBaseUrl(rawUrl: string): string {
 
 export function resolveApiBaseUrl(): string {
   const configured = normaliseApiBaseUrl(String(import.meta.env.VITE_API_BASE_URL ?? ""));
-  if (configured) {
-    return configured;
-  }
 
   const isRealBrowser =
     typeof window !== "undefined" &&
@@ -38,11 +35,19 @@ export function resolveApiBaseUrl(): string {
     if (isRealBrowser) {
       return "";
     }
-    return LOCAL_DEV_API_URL;
+    return configured || LOCAL_DEV_API_URL;
   }
 
+  // On Vercel deployments, always prefer same-origin `/api/*` rewrite even if VITE_API_BASE_URL points to PRODUCTION_API_URL,
+  // ensuring HttpOnly auth cookies remain first-party across strict browser cookie policies.
   if (isRealBrowser && window.location.hostname.endsWith(".vercel.app")) {
-    return "";
+    if (!configured || configured === PRODUCTION_API_URL) {
+      return "";
+    }
+  }
+
+  if (configured) {
+    return configured;
   }
 
   return PRODUCTION_API_URL;

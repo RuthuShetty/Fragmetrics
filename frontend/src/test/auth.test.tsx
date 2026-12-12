@@ -2,15 +2,17 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { PasswordInput } from "../components/PasswordInput";
 import { AuthProvider, useAuth } from "../state/AuthContext";
+import { apiRequest } from "../services/api";
 
 function AuthProbe() {
-  const { session, initializing, sessionExpired, logout } = useAuth();
+  const { session, initializing, sessionExpired, logout, refreshStatus } = useAuth();
   return (
     <div>
       <span data-testid="init">{String(initializing)}</span>
       <span data-testid="mode">{session?.mode ?? "loading"}</span>
       <span data-testid="email">{session?.email ?? "none"}</span>
       <span data-testid="expired">{String(sessionExpired)}</span>
+      <button onClick={() => void refreshStatus()}>refresh-btn</button>
       <button onClick={() => void logout()}>logout-btn</button>
     </div>
   );
@@ -36,7 +38,7 @@ describe("PasswordInput & AuthContext session persistence", () => {
     expect(input.value).toBe("Valorant123!");
   });
 
-  it("starts in initializing state without classifying user as guest, restores authenticated session from cookies, and clears only on explicit logout", async () => {
+  it("starts in initializing state without classifying user as guest, restores authenticated session from cookies, preserves auth during transient 503 failure, and clears only on explicit logout", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -57,6 +59,12 @@ describe("PasswordInput & AuthContext session persistence", () => {
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Temporary DB unavailable" }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        })
       )
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ status: "logged_out" }), {
@@ -83,13 +91,95 @@ describe("PasswordInput & AuthContext session persistence", () => {
     if (typeof globalThis.localStorage?.getItem === "function") {
       expect(globalThis.localStorage.getItem("fragmetrics_auth_token")).toBeNull();
     }
-
-    // Verify credentials: "include" was used
     expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe("include");
+
+    // Transient 503 on background refresh must NOT log out the authenticated user
+    fireEvent.click(screen.getByText("refresh-btn"));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.getByTestId("mode")).toHaveTextContent("authenticated");
+    expect(screen.getByTestId("email")).toHaveTextContent("agent@valorant.gg");
 
     fireEvent.click(screen.getByText("logout-btn"));
     await waitFor(() => {
       expect(screen.getByTestId("mode")).toHaveTextContent("guest");
     });
+  });
+
+  it("blocks protected requests until auth bootstrap finishes and deduplicates simultaneous 401 refresh calls", async () => {
+    let resolveBootstrap!: (value: Response) => void;
+    const bootstrapDeferred = new Promise<Response>((res) => {
+      resolveBootstrap = res;
+    });
+
+    const calledUrls: string[] = [];
+    let attemptCount = 0;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      calledUrls.push(url);
+      if (url.endsWith("/api/auth/status")) {
+        return bootstrapDeferred;
+      }
+      if (url.endsWith("/api/auth/refresh")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ session: { mode: "authenticated" } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+      }
+      attemptCount += 1;
+      if (attemptCount <= 3) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ detail: "Authenticated account session required." }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ ok: true, url }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    });
+
+    render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    // Fire 3 simultaneous protected requests BEFORE bootstrap resolves
+    const p1 = apiRequest<{ ok: boolean }>("/api/auth/sessions");
+    const p2 = apiRequest<{ ok: boolean }>("/api/settings/preferences");
+    const p3 = apiRequest<{ ok: boolean }>("/api/datasets/my");
+
+    // Protected endpoints must NOT fire until /api/auth/status completes
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calledUrls.filter((u) => !u.endsWith("/api/auth/status"))).toHaveLength(0);
+
+    resolveBootstrap(
+      new Response(
+        JSON.stringify({
+          smtp_configured: true,
+          app_env: "production",
+          dev_verification_available: false,
+          session: {
+            mode: "authenticated",
+            email: "agent@valorant.gg",
+            display_name: "agent",
+            email_verified: true,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const results = await Promise.all([p1, p2, p3]);
+    expect(results.every((r) => r.ok)).toBe(true);
+    // All 3 simultaneous 401s shared exactly ONE /api/auth/refresh rotation
+    expect(calledUrls.filter((u) => u.endsWith("/api/auth/refresh"))).toHaveLength(1);
   });
 });

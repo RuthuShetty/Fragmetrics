@@ -548,6 +548,19 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
 
       await page.getByRole("link", { name: "Settings", exact: true }).click();
       await expect(page.getByText(/Recovery codes remaining: 7/i)).toBeVisible({ timeout: 10000 });
+
+      // Open a second tab in the same browser context -> restores active session & Active Sessions count cleanly
+      const secondTab = await page.context().newPage();
+      await secondTab.goto("/app/settings");
+      await expect(secondTab.getByTestId("twofa-status-label")).toHaveText("ENABLED", { timeout: 10000 });
+      await expect(secondTab.getByText(/ACTIVE SESSIONS \(1\)/i)).toBeVisible({ timeout: 10000 });
+
+      // Revoking the current session inside Settings logs that user out cleanly
+      const currentRow = secondTab.locator("div", { hasText: "[CURRENT SESSION]" }).filter({ hasText: "Session " }).first();
+      await currentRow.getByRole("button", { name: "Revoke", exact: true }).click();
+      await currentRow.getByRole("button", { name: "Confirm Revoke", exact: true }).click();
+      await expect(secondTab.getByText(/Guest Mode does not have/i)).toBeVisible({ timeout: 10000 });
+      await secondTab.close();
     } finally {
       execFileSync(
         "python",

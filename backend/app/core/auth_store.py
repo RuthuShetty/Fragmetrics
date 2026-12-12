@@ -43,6 +43,7 @@ MAX_2FA_ATTEMPTS = 5
 TWO_FA_LOCKOUT_SECONDS = 300  # 5 minutes
 ACCESS_TOKEN_TTL_SECONDS = 1800  # 30 minutes
 SESSION_TTL_DAYS = 7
+ROTATION_GRACE_SECONDS = 15
 TWO_FA_CHALLENGE_TTL_SECONDS = 300  # 5 minutes
 RECOVERY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PBKDF2_ITERATIONS = 310_000
@@ -536,6 +537,12 @@ class AuthStore:
             conn.execute("ALTER TABLE sessions ADD COLUMN access_expires_at INTEGER NOT NULL DEFAULT 0")
         if "refresh_token_hash" not in sess_cols:
             conn.execute("ALTER TABLE sessions ADD COLUMN refresh_token_hash TEXT")
+        if "prev_token" not in sess_cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN prev_token TEXT")
+        if "prev_refresh_token_hash" not in sess_cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN prev_refresh_token_hash TEXT")
+        if "rotated_at" not in sess_cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN rotated_at INTEGER NOT NULL DEFAULT 0")
         if "user_agent" not in sess_cols:
             conn.execute("ALTER TABLE sessions ADD COLUMN user_agent TEXT")
         if "last_seen_at" not in sess_cols:
@@ -855,7 +862,7 @@ class AuthStore:
         """Validate a refresh token and atomically rotate both access and refresh tokens."""
         refresh_hash = _hash_refresh_token(refresh_token)
         row = conn.execute(
-            "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, created_at FROM sessions WHERE refresh_token_hash = ?",
+            "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, refresh_token_hash, created_at FROM sessions WHERE refresh_token_hash = ?",
             (refresh_hash,),
         ).fetchone()
         if not row:
@@ -875,10 +882,21 @@ class AuthStore:
         conn.execute(
             """
             UPDATE sessions
-            SET token = ?, refresh_token_hash = ?, access_expires_at = ?, expires_at = ?, last_seen_at = ?
+            SET prev_token = ?, prev_refresh_token_hash = ?, rotated_at = ?,
+                token = ?, refresh_token_hash = ?, access_expires_at = ?, expires_at = ?, last_seen_at = ?
             WHERE token = ?
             """,
-            (new_access, new_refresh_hash, new_access_exp, new_expires_at, now_dt.isoformat(), row["token"]),
+            (
+                row["token"],
+                row["refresh_token_hash"],
+                now_ts,
+                new_access,
+                new_refresh_hash,
+                new_access_exp,
+                new_expires_at,
+                now_dt.isoformat(),
+                row["token"],
+            ),
         )
         session = self._hydrate_session_payload(conn, row, new_expires_at)
         conn.commit()
@@ -920,18 +938,27 @@ class AuthStore:
             with self._conn(cfg) as conn:
                 now_ts = _now_ts()
                 row = None
+                via_grace_prev_token = False
                 if token:
                     row = conn.execute(
-                        "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, access_expires_at, created_at FROM sessions WHERE token = ?",
+                        "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, access_expires_at, rotated_at, created_at FROM sessions WHERE token = ?",
                         (token,),
                     ).fetchone()
+                    if not row:
+                        grace_row = conn.execute(
+                            "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, access_expires_at, rotated_at, created_at FROM sessions WHERE prev_token = ? AND rotated_at >= ?",
+                            (token, now_ts - ROTATION_GRACE_SECONDS),
+                        ).fetchone()
+                        if grace_row:
+                            row = grace_row
+                            via_grace_prev_token = True
                 if row:
                     access_exp = int(row["access_expires_at"] or 0)
                     if now_ts > int(row["expires_at"]):
-                        conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                        conn.execute("DELETE FROM sessions WHERE token = ?", (row["token"],))
                         conn.commit()
                         session_expired = True
-                    elif access_exp and now_ts > access_exp:
+                    elif (not via_grace_prev_token) and access_exp and now_ts > access_exp:
                         if refresh_token:
                             session, rotated_access, rotated_refresh, session_expired = self._rotate_session_tokens_conn(
                                 conn, refresh_token
@@ -942,7 +969,7 @@ class AuthStore:
                         new_expires_at = int((_now() + timedelta(days=SESSION_TTL_DAYS)).timestamp())
                         conn.execute(
                             "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token = ?",
-                            (_now().isoformat(), new_expires_at, token),
+                            (_now().isoformat(), new_expires_at, row["token"]),
                         )
                         session = self._hydrate_session_payload(conn, row, new_expires_at)
                         conn.commit()
@@ -950,6 +977,17 @@ class AuthStore:
                     session, rotated_access, rotated_refresh, session_expired = self._rotate_session_tokens_conn(
                         conn, refresh_token
                     )
+                    if not session and refresh_token:
+                        prev_hash = _hash_refresh_token(refresh_token)
+                        grace_ref_row = conn.execute(
+                            "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, created_at FROM sessions WHERE prev_refresh_token_hash = ? AND rotated_at >= ? AND expires_at > ?",
+                            (prev_hash, now_ts - ROTATION_GRACE_SECONDS, now_ts),
+                        ).fetchone()
+                        if grace_ref_row:
+                            session = self._hydrate_session_payload(
+                                conn, grace_ref_row, int(grace_ref_row["expires_at"])
+                            )
+                            session_expired = False
                 elif token:
                     session_expired = True
 

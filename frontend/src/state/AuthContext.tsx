@@ -3,15 +3,18 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import {
+  ApiError,
   fetchAuthStatus,
   forgotPassword,
   loginWithEmail,
   logoutAuthSession,
   registerAccount,
+  registerAuthBootstrapWaiter,
   resendVerificationCode,
   resetPassword,
   startGuestSession,
@@ -60,6 +63,13 @@ const GUEST_FALLBACK: AuthSessionInfo = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function isTransientAuthFailure(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return err.status === 0 || err.status >= 500;
+  }
+  return true;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [statusMeta, setStatusMeta] = useState<AuthStatusResponse | null>(null);
   const [session, setSession] = useState<AuthSessionInfo | null>(null);
@@ -67,8 +77,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [initializing, setInitializing] = useState<boolean>(true);
 
+  const inFlightStatusRef = useRef<Promise<void> | null>(null);
+  const bootstrapPromiseRef = useRef<Promise<void> | null>(null);
+  const bootstrapSettledRef = useRef<boolean>(false);
+
   useEffect(() => {
-    // Scrub any legacy localStorage session key so authentication credentials stay strictly in HttpOnly cookies.
     try {
       localStorage.removeItem(LEGACY_TOKEN_KEY);
     } catch {
@@ -77,26 +90,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshStatus = useCallback(async () => {
-    try {
-      const st = await fetchAuthStatus();
-      setStatusMeta(st);
-      if (st.session) {
-        setSession(st.session);
-        setSessionExpired(false);
-      } else {
-        setSession(GUEST_FALLBACK);
-        setSessionExpired(Boolean(st.session_expired));
-      }
-    } catch {
-      // On transient backend/network failure, avoid clearing an already restored authenticated session.
-      setSession((prev) => (prev?.mode === "authenticated" ? prev : GUEST_FALLBACK));
-    } finally {
-      setInitializing(false);
+    if (inFlightStatusRef.current) {
+      return inFlightStatusRef.current;
     }
+
+    const promise = (async () => {
+      try {
+        let st: AuthStatusResponse;
+        try {
+          st = await fetchAuthStatus();
+        } catch (firstErr) {
+          const isRealBrowser =
+            typeof navigator !== "undefined" && !navigator.userAgent?.includes("jsdom");
+          if (isRealBrowser && isTransientAuthFailure(firstErr)) {
+            await new Promise((r) => window.setTimeout(r, 300));
+            st = await fetchAuthStatus();
+          } else {
+            throw firstErr;
+          }
+        }
+        setStatusMeta(st);
+        if (st.session) {
+          setSession(st.session);
+          setSessionExpired(false);
+        } else {
+          setSession(GUEST_FALLBACK);
+          setSessionExpired(Boolean(st.session_expired));
+        }
+      } catch {
+        // On transient backend/network failure, preserve an already authenticated session rather than logging out.
+        setSession((prev) => (prev?.mode === "authenticated" ? prev : GUEST_FALLBACK));
+      } finally {
+        bootstrapSettledRef.current = true;
+        setInitializing(false);
+        inFlightStatusRef.current = null;
+      }
+    })();
+
+    inFlightStatusRef.current = promise;
+    if (!bootstrapSettledRef.current) {
+      bootstrapPromiseRef.current = promise;
+    }
+    return promise;
   }, []);
 
   useEffect(() => {
+    registerAuthBootstrapWaiter(async () => {
+      if (bootstrapSettledRef.current) return;
+      if (bootstrapPromiseRef.current) {
+        await bootstrapPromiseRef.current;
+      }
+    });
     void refreshStatus();
+    return () => {
+      registerAuthBootstrapWaiter(null);
+    };
+  }, [refreshStatus]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && bootstrapSettledRef.current) {
+        void refreshStatus();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [refreshStatus]);
 
   const continueAsGuest = useCallback(async () => {
