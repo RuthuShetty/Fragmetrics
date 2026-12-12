@@ -1329,8 +1329,8 @@ class AuthStore:
 
     def setup_two_factor(self, token: Optional[str], settings: Optional[Settings] = None) -> dict:
         cfg = settings or get_settings()
-        self._require_persistent_2fa_storage(cfg)
         email = self._require_authenticated_email(token, cfg)
+        self._require_persistent_2fa_storage(cfg)
         with self._conn(cfg) as conn:
             user = conn.execute(
                 "SELECT totp_secret, totp_enabled FROM users WHERE email = ?",
@@ -1364,8 +1364,8 @@ class AuthStore:
         self, token: Optional[str], password: Optional[str] = None, settings: Optional[Settings] = None
     ) -> dict:
         cfg = settings or get_settings()
-        self._require_persistent_2fa_storage(cfg)
         email = self._require_authenticated_email(token, cfg)
+        self._require_persistent_2fa_storage(cfg)
         with self._conn(cfg) as conn:
             user = conn.execute(
                 "SELECT password_hash, password_salt, totp_enabled FROM users WHERE email = ?",
@@ -1403,8 +1403,8 @@ class AuthStore:
         self, token: Optional[str], code: str, settings: Optional[Settings] = None
     ) -> dict:
         cfg = settings or get_settings()
-        self._require_persistent_2fa_storage(cfg)
         email = self._require_authenticated_email(token, cfg)
+        self._require_persistent_2fa_storage(cfg)
         with self._conn(cfg) as conn:
             user = conn.execute(
                 "SELECT pending_totp_secret, totp_secret, totp_enabled, totp_attempts, totp_locked_until FROM users WHERE email = ?",
@@ -1462,8 +1462,8 @@ class AuthStore:
         self, token: Optional[str], password: str, settings: Optional[Settings] = None
     ) -> dict:
         cfg = settings or get_settings()
-        self._require_persistent_2fa_storage(cfg)
         email = self._require_authenticated_email(token, cfg)
+        self._require_persistent_2fa_storage(cfg)
         if not password:
             raise HTTPException(status_code=400, detail="Enter your account password to generate new backup recovery codes.")
         with self._conn(cfg) as conn:

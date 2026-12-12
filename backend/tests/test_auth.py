@@ -451,14 +451,26 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
         app_env="production",
         database_url="",
         auth_secret_key="",
+        auth_db_path=str(tmp_path / "ephemeral.db"),
     )
     monkeypatch.setenv("VERCEL", "1")
     diag = ephemeral_store.storage_status(ephemeral_cfg)
     assert diag["backend"] == "ephemeral_serverless_sqlite"
     assert diag["persistent"] is False
     assert "DATABASE_URL" in diag["missing_config"]
+
+    # Unauthenticated/guest caller MUST still receive 401 before the 503 storage guard
+    guest_eph = ephemeral_store.start_guest(settings=ephemeral_cfg)
     try:
-        ephemeral_store.setup_two_factor("dummy-tok", settings=ephemeral_cfg)
+        ephemeral_store.setup_two_factor(guest_eph["session_token"], settings=ephemeral_cfg)
+        assert False, "Guest must get 401 before 503 check"
+    except Exception as exc:
+        assert getattr(exc, "status_code", None) == 401
+
+    # Authenticated caller on ephemeral Vercel storage receives explicit 503 instead of pretending 2FA persisted
+    monkeypatch.setattr(ephemeral_store, "_require_authenticated_email", lambda tok, cfg: "authed@example.com")
+    try:
+        ephemeral_store.setup_two_factor("valid-sess-tok", settings=ephemeral_cfg)
         assert False, "Must refuse 2FA setup on ephemeral serverless storage without DATABASE_URL"
     except Exception as exc:
         assert getattr(exc, "status_code", None) == 503
