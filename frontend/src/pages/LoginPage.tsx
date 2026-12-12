@@ -12,6 +12,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { FragmetricsLogo, GameLogo } from "../components/GameEmblem";
+import { PasswordInput } from "../components/PasswordInput";
 import { useAuth } from "../state/AuthContext";
 import { ApiError, type VerificationChallengeResponse } from "../services/api";
 
@@ -21,6 +22,7 @@ export default function LoginPage() {
   const {
     session,
     statusMeta,
+    sessionExpired,
     loading,
     initializing,
     continueAsGuest,
@@ -349,6 +351,36 @@ export default function LoginPage() {
               </div>
             )}
 
+            {sessionExpired && (
+              <div
+                role="alert"
+                className="fm-panel-elevated"
+                style={{
+                  padding: "10px 12px",
+                  borderLeft: "2px solid var(--status-warn)",
+                  fontSize: "12px",
+                  color: "var(--status-warn)",
+                }}
+              >
+                Your previous session expired or was revoked. Please sign in again.
+              </div>
+            )}
+
+            {statusMeta?.auth_storage && !statusMeta.auth_storage.persistent && (
+              <div
+                role="alert"
+                className="fm-panel-elevated"
+                style={{
+                  padding: "10px 12px",
+                  borderLeft: "2px solid var(--status-warn)",
+                  fontSize: "12px",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {statusMeta.auth_storage.notice}
+              </div>
+            )}
+
             {view === "signin" && (
               <form onSubmit={handleSignIn} style={{ display: "grid", gap: "10px" }}>
                 {!twoFaChallengeToken ? (
@@ -370,9 +402,7 @@ export default function LoginPage() {
                       <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "4px" }}>
                         PASSWORD
                       </label>
-                      <input
-                        type="password"
-                        className="fm-input"
+                      <PasswordInput
                         required
                         placeholder="Enter your password"
                         value={password}
@@ -482,9 +512,7 @@ export default function LoginPage() {
                   <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "4px" }}>
                     PASSWORD (MIN 8 CHARS, LETTERS + NUMBERS)
                   </label>
-                  <input
-                    type="password"
-                    className="fm-input"
+                  <PasswordInput
                     required
                     minLength={8}
                     placeholder="Create a strong password"
@@ -496,9 +524,7 @@ export default function LoginPage() {
                   <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "4px" }}>
                     CONFIRM PASSWORD
                   </label>
-                  <input
-                    type="password"
-                    className="fm-input"
+                  <PasswordInput
                     required
                     minLength={8}
                     placeholder="Confirm password"
@@ -663,11 +689,10 @@ export default function LoginPage() {
                   <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "4px" }}>
                     NEW PASSWORD
                   </label>
-                  <input
-                    type="password"
-                    className="fm-input"
+                  <PasswordInput
                     required
                     minLength={8}
+                    placeholder="Enter new password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
@@ -676,11 +701,10 @@ export default function LoginPage() {
                   <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "4px" }}>
                     CONFIRM NEW PASSWORD
                   </label>
-                  <input
-                    type="password"
-                    className="fm-input"
+                  <PasswordInput
                     required
                     minLength={8}
+                    placeholder="Confirm new password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                   />

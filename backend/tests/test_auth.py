@@ -510,6 +510,8 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
             display_name TEXT NOT NULL,
             email_verified INTEGER NOT NULL DEFAULT 0,
             expires_at INTEGER NOT NULL,
+            access_expires_at INTEGER NOT NULL DEFAULT 0,
+            refresh_token_hash TEXT,
             created_at TEXT NOT NULL,
             user_agent TEXT,
             last_seen_at TEXT
@@ -602,3 +604,94 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
     assert status["session"]["two_factor_enabled"] is True
     assert len(fresh_instance_store.list_active_sessions(tok, settings=pg_cfg)) == 1
     pg_sim_db.close()
+
+
+def test_refresh_token_rotation_expiry_and_whitespace_email_login(tmp_path: Path, monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+    from app.core import auth_store as auth_module
+    from app.core.auth_store import AuthStore
+    from app.main import app
+
+    db_file = tmp_path / "refresh.db"
+    store = AuthStore(db_path=db_file)
+    cfg = _make_settings(tmp_path, app_env="development")
+
+    monkeypatch.setattr(auth_module, "auth_store", store)
+    from app.api import routes_auth
+
+    monkeypatch.setattr(routes_auth, "auth_store", store)
+    monkeypatch.setattr("app.config.get_settings", lambda: cfg)
+    monkeypatch.setattr(auth_module, "get_settings", lambda: cfg)
+
+    # 1. Mixed-case & whitespace email normalises cleanly during register, verify, and login
+    reg = store.register("  Case.User@Example.COM ", "Valorant99", "Valorant99", settings=cfg)
+    assert reg["email"] == "case.user@example.com"
+    ver = store.verify_email("CASE.USER@example.com ", reg["dev_only_verification_code"], settings=cfg)
+    assert ver["session"]["email"] == "case.user@example.com"
+
+    client = TestClient(app)
+    r_bad = client.post(
+        "/api/auth/login",
+        json={"email": "case.user@example.com", "password": "WrongPassword9"},
+    )
+    assert r_bad.status_code == 401
+
+    r_ok = client.post(
+        "/api/auth/login",
+        json={"email": "  CASE.USER@EXAMPLE.COM  ", "password": "Valorant99"},
+    )
+    assert r_ok.status_code == 200
+    assert "_refresh_token" not in r_ok.json()
+    first_access = r_ok.cookies.get("fm_session")
+    first_refresh = r_ok.cookies.get("fm_refresh")
+    assert first_access and first_refresh
+
+    # 2. Refresh-token rotation issues fresh access + refresh cookies and invalidates the old refresh token
+    r_ref = client.post("/api/auth/refresh", cookies={"fm_refresh": first_refresh})
+    assert r_ref.status_code == 200
+    second_access = r_ref.cookies.get("fm_session")
+    second_refresh = r_ref.cookies.get("fm_refresh")
+    assert second_access and second_access != first_access
+    assert second_refresh and second_refresh != first_refresh
+
+    # Replaying old rotated refresh token must fail cleanly with 401
+    r_replay = client.post("/api/auth/refresh", cookies={"fm_refresh": first_refresh})
+    assert r_replay.status_code == 401
+
+    # 3. Expired short-lived access token seamlessly rotates via valid fm_refresh on /api/auth/status
+    with sqlite3.connect(str(db_file)) as conn:
+        conn.execute("UPDATE sessions SET access_expires_at = 1 WHERE token = ?", (second_access,))
+        conn.commit()
+
+    r_status = client.get(
+        "/api/auth/status",
+        cookies={"fm_session": second_access, "fm_refresh": second_refresh},
+    )
+    assert r_status.status_code == 200
+    assert r_status.json()["session"]["email"] == "case.user@example.com"
+    assert r_status.json()["session_expired"] is False
+    rotated_after_status = r_status.cookies.get("fm_refresh")
+    assert rotated_after_status and rotated_after_status != second_refresh
+
+    # 4. Expired long-lived refresh window explicitly sets session_expired=True
+    with sqlite3.connect(str(db_file)) as conn:
+        conn.execute("UPDATE sessions SET expires_at = 1 WHERE email = ?", ("case.user@example.com",))
+        conn.commit()
+    r_exp = client.get(
+        "/api/auth/status",
+        cookies={"fm_refresh": rotated_after_status},
+    )
+    assert r_exp.status_code == 200
+    assert r_exp.json()["session"] is None
+    assert r_exp.json()["session_expired"] is True
+
+    # 5. Re-login -> explicit logout removes DB session even with only refresh cookie
+    r_ok2 = client.post(
+        "/api/auth/login",
+        json={"email": "case.user@example.com", "password": "Valorant99"},
+    )
+    assert r_ok2.status_code == 200
+    ref3 = r_ok2.cookies.get("fm_refresh")
+    r_out = client.post("/api/auth/logout", cookies={"fm_refresh": ref3})
+    assert r_out.status_code == 200
+    assert client.post("/api/auth/refresh", cookies={"fm_refresh": ref3}).status_code == 401

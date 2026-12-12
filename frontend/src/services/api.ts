@@ -12,15 +12,32 @@ import {
 
 export { API_BASE_URL, buildApiUrl };
 
-const SESSION_STORAGE_KEY = "fragmetrics_auth_token";
-
 export function getAuthSessionHeader(): Record<string, string> {
-  try {
-    const tok = localStorage.getItem(SESSION_STORAGE_KEY);
-    return tok ? { "X-FM-Session": tok } : {};
-  } catch {
-    return {};
+  // Authentication uses HttpOnly cookies (credentials: "include"); never read sensitive tokens from localStorage.
+  return {};
+}
+
+let pendingRefreshPromise: Promise<boolean> | null = null;
+
+async function attemptCookieRefresh(): Promise<boolean> {
+  if (pendingRefreshPromise) {
+    return pendingRefreshPromise;
   }
+  pendingRefreshPromise = (async () => {
+    try {
+      const res = await fetch(buildApiUrl("/api/auth/refresh"), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+      return res.ok;
+    } catch {
+      return false;
+    } finally {
+      pendingRefreshPromise = null;
+    }
+  })();
+  return pendingRefreshPromise;
 }
 
 export interface ApiErrorPayload {
@@ -35,7 +52,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiRequest<T>(
+  path: string,
+  init?: RequestInit,
+  _retried = false
+): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
   const timeoutId = globalThis.setTimeout(() => {
@@ -72,9 +93,10 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
       }
       throw err;
     }
+    const targetLabel = API_BASE_URL || (typeof window !== "undefined" ? window.location.origin : "backend API");
     throw new ApiError(
       0,
-      `Unable to reach the FRAGMETRICS backend API (${API_BASE_URL}). Verify network connectivity or backend status.`
+      `Unable to reach the FRAGMETRICS backend API (${targetLabel}). Verify network connectivity or backend status.`
     );
   } finally {
     globalThis.clearTimeout(timeoutId);
@@ -96,6 +118,19 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
       parsed && typeof parsed === "object" && "detail" in parsed
         ? String((parsed as ApiErrorPayload).detail ?? "")
         : "";
+    if (
+      response.status === 401 &&
+      !_retried &&
+      path !== "/api/auth/refresh" &&
+      path !== "/api/auth/login" &&
+      path !== "/api/auth/2fa/login-verify" &&
+      (detail.toLowerCase().includes("session") || !detail)
+    ) {
+      const refreshed = await attemptCookieRefresh();
+      if (refreshed) {
+        return apiRequest<T>(path, init, true);
+      }
+    }
     throw new ApiError(
       response.status,
       detail || `Request failed (${response.status})`
@@ -422,6 +457,7 @@ export interface AuthStatusResponse {
   app_env: string;
   dev_verification_available: boolean;
   auth_storage?: AuthStorageInfo;
+  session_expired?: boolean;
   email_delivery_notice: string;
   session: AuthSessionInfo | null;
 }
@@ -434,10 +470,8 @@ export interface VerificationChallengeResponse {
   dev_only_verification_code?: string | null;
 }
 
-export function fetchAuthStatus(token?: string | null): Promise<AuthStatusResponse> {
-  return apiRequest("/api/auth/status", {
-    headers: token ? { "X-FM-Session": token } : {},
-  });
+export function fetchAuthStatus(): Promise<AuthStatusResponse> {
+  return apiRequest("/api/auth/status");
 }
 
 export function registerAccount(payload: {
@@ -519,10 +553,9 @@ export function startGuestSession(): Promise<{
   return apiRequest("/api/auth/guest", { method: "POST" });
 }
 
-export function logoutAuthSession(token?: string | null): Promise<{ status: string }> {
+export function logoutAuthSession(): Promise<{ status: string }> {
   return apiRequest("/api/auth/logout", {
     method: "POST",
-    headers: token ? { "X-FM-Session": token } : {},
   });
 }
 

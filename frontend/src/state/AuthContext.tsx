@@ -22,12 +22,12 @@ import {
   type VerificationChallengeResponse,
 } from "../services/api";
 
-const SESSION_KEY = "fragmetrics_auth_token";
+const LEGACY_TOKEN_KEY = "fragmetrics_auth_token";
 
 interface AuthContextValue {
   session: AuthSessionInfo | null;
-  token: string | null;
   statusMeta: AuthStatusResponse | null;
+  sessionExpired: boolean;
   loading: boolean;
   initializing: boolean;
   continueAsGuest: () => Promise<void>;
@@ -61,45 +61,39 @@ const GUEST_FALLBACK: AuthSessionInfo = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(SESSION_KEY);
-    } catch {
-      return null;
-    }
-  });
   const [statusMeta, setStatusMeta] = useState<AuthStatusResponse | null>(null);
-  const [session, setSession] = useState<AuthSessionInfo | null>(GUEST_FALLBACK);
+  const [session, setSession] = useState<AuthSessionInfo | null>(null);
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [loading, setLoading] = useState(false);
-  const [initializing, setInitializing] = useState<boolean>(() => Boolean(token));
+  const [initializing, setInitializing] = useState<boolean>(true);
 
-  const persistToken = (tok: string | null) => {
-    setToken(tok);
+  useEffect(() => {
+    // Scrub any legacy localStorage session key so authentication credentials stay strictly in HttpOnly cookies.
     try {
-      if (tok) localStorage.setItem(SESSION_KEY, tok);
-      else localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
     } catch {
       // ignore storage errors
     }
-  };
+  }, []);
 
   const refreshStatus = useCallback(async () => {
     try {
-      const st = await fetchAuthStatus(token);
+      const st = await fetchAuthStatus();
       setStatusMeta(st);
       if (st.session) {
         setSession(st.session);
-      } else if (token) {
-        // Expired or revoked server-side session token
-        persistToken(null);
+        setSessionExpired(false);
+      } else {
         setSession(GUEST_FALLBACK);
+        setSessionExpired(Boolean(st.session_expired));
       }
     } catch {
-      // keep guest browse fallback cleanly if backend unreachable
+      // On transient backend/network failure, avoid clearing an already restored authenticated session.
+      setSession((prev) => (prev?.mode === "authenticated" ? prev : GUEST_FALLBACK));
     } finally {
       setInitializing(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     void refreshStatus();
@@ -109,8 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       const res = await startGuestSession();
-      persistToken(res.session_token);
       setSession(res.session);
+      setSessionExpired(false);
     } finally {
       setLoading(false);
     }
@@ -136,8 +130,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       const res = await verifyEmailCode({ email, code });
-      persistToken(res.session_token);
       setSession(res.session);
+      setSessionExpired(false);
     } finally {
       setLoading(false);
     }
@@ -163,9 +157,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           message: res.message,
         };
       }
-      if ("session_token" in res) {
-        persistToken(res.session_token);
+      if ("session" in res) {
         setSession(res.session);
+        setSessionExpired(false);
       }
       return { twoFactorRequired: false };
     } finally {
@@ -177,8 +171,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       const res = await verifyTwoFactorLogin({ challenge_token: challengeToken, code });
-      persistToken(res.session_token);
       setSession(res.session);
+      setSessionExpired(false);
     } finally {
       setLoading(false);
     }
@@ -213,22 +207,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     setLoading(true);
     try {
-      await logoutAuthSession(token);
+      await logoutAuthSession();
     } catch {
       // ignore network failure on logout
     } finally {
-      persistToken(null);
+      try {
+        localStorage.removeItem(LEGACY_TOKEN_KEY);
+      } catch {
+        // ignore
+      }
       setSession(GUEST_FALLBACK);
+      setSessionExpired(false);
       setLoading(false);
     }
-  }, [token]);
+  }, []);
 
   return (
     <AuthContext.Provider
       value={{
         session,
-        token,
         statusMeta,
+        sessionExpired,
         loading,
         initializing,
         continueAsGuest,

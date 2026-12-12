@@ -41,10 +41,15 @@ CODE_HOURLY_LIMIT = 5
 MAX_CODE_ATTEMPTS = 5
 MAX_2FA_ATTEMPTS = 5
 TWO_FA_LOCKOUT_SECONDS = 300  # 5 minutes
+ACCESS_TOKEN_TTL_SECONDS = 1800  # 30 minutes
 SESSION_TTL_DAYS = 7
-TWO_FA_CHALLENGE_TTL_SECONDS = 300
+TWO_FA_CHALLENGE_TTL_SECONDS = 300  # 5 minutes
 RECOVERY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PBKDF2_ITERATIONS = 310_000
+
+
+def _hash_refresh_token(raw_refresh: str) -> str:
+    return hashlib.sha256(f"fm-refresh:{raw_refresh}".encode("utf-8")).hexdigest()
 
 _PG_TABLE_PATTERN = re.compile(
     r"\b(users|verification_codes|sessions|recovery_codes|two_factor_challenges|user_preferences)\b"
@@ -85,8 +90,6 @@ class _PostgresAuthConnection:
         self._conn.commit()
 
 _KEYSTORE_CACHE: Dict[str, bytes] = {}
-RECOVERY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-TWO_FA_CHALLENGE_TTL_SECONDS = 300  # 5 minutes
 
 
 def _now() -> datetime:
@@ -437,7 +440,7 @@ class AuthStore:
 
         path = self._explicit_db_path or _default_db_path(settings)
         path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(path), check_same_thread=False)
+        conn = sqlite3.connect(str(path), check_same_thread=False, timeout=15.0)
         conn.row_factory = sqlite3.Row
         key = str(path.resolve())
         if key not in self._initialised_paths:
@@ -523,6 +526,10 @@ class AuthStore:
         sess_cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "session_id" not in sess_cols:
             conn.execute("ALTER TABLE sessions ADD COLUMN session_id TEXT")
+        if "access_expires_at" not in sess_cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN access_expires_at INTEGER NOT NULL DEFAULT 0")
+        if "refresh_token_hash" not in sess_cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN refresh_token_hash TEXT")
         if "user_agent" not in sess_cols:
             conn.execute("ALTER TABLE sessions ADD COLUMN user_agent TEXT")
         if "last_seen_at" not in sess_cols:
@@ -755,7 +762,7 @@ class AuthStore:
 
     def _create_session(
         self,
-        conn: sqlite3.Connection,
+        conn: Any,
         mode: str,
         display_name: str,
         email: Optional[str] = None,
@@ -764,17 +771,33 @@ class AuthStore:
         two_factor_enabled: bool = False,
     ) -> dict:
         token = secrets.token_urlsafe(32)
+        refresh_token = secrets.token_urlsafe(32)
+        refresh_hash = _hash_refresh_token(refresh_token)
         session_id = secrets.token_hex(6)
         created = _now()
         created_iso = created.isoformat()
+        access_expires_at = int((created + timedelta(seconds=ACCESS_TOKEN_TTL_SECONDS)).timestamp())
         expires_at = int((created + timedelta(days=SESSION_TTL_DAYS)).timestamp())
         ua = (user_agent or "Web Browser")[:160]
         conn.execute(
             """
-            INSERT INTO sessions (token, session_id, mode, email, display_name, email_verified, expires_at, created_at, user_agent, last_seen_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO sessions (token, session_id, mode, email, display_name, email_verified, expires_at, access_expires_at, refresh_token_hash, created_at, user_agent, last_seen_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (token, session_id, mode, email, display_name, 1 if email_verified else 0, expires_at, created_iso, ua, created_iso),
+            (
+                token,
+                session_id,
+                mode,
+                email,
+                display_name,
+                1 if email_verified else 0,
+                expires_at,
+                access_expires_at,
+                refresh_hash,
+                created_iso,
+                ua,
+                created_iso,
+            ),
         )
         remaining_recovery = 0
         if email:
@@ -782,6 +805,7 @@ class AuthStore:
         conn.commit()
         return {
             "session_token": token,
+            "_refresh_token": refresh_token,
             "session": {
                 "session_id": session_id,
                 "mode": mode,
@@ -795,52 +819,140 @@ class AuthStore:
             },
         }
 
-    def get_status(self, token: Optional[str], settings: Optional[Settings] = None) -> dict:
+    def _hydrate_session_payload(
+        self, conn: Any, row: Any, new_expires_at: int
+    ) -> Dict[str, Any]:
+        two_fa = False
+        remaining_recovery = 0
+        if row["email"]:
+            urow = conn.execute(
+                "SELECT totp_enabled FROM users WHERE email = ?",
+                (row["email"],),
+            ).fetchone()
+            two_fa = bool(urow and urow["totp_enabled"])
+            remaining_recovery = self._count_remaining_recovery_codes(conn, str(row["email"]))
+        return {
+            "session_id": row["session_id"],
+            "mode": row["mode"],
+            "email": row["email"],
+            "display_name": row["display_name"],
+            "email_verified": bool(row["email_verified"]),
+            "two_factor_enabled": two_fa,
+            "recovery_codes_remaining": remaining_recovery,
+            "expires_at": new_expires_at,
+            "created_at": row["created_at"],
+        }
+
+    def _rotate_session_tokens_conn(
+        self, conn: Any, refresh_token: str
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str], bool]:
+        """Validate a refresh token and atomically rotate both access and refresh tokens."""
+        refresh_hash = _hash_refresh_token(refresh_token)
+        row = conn.execute(
+            "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, created_at FROM sessions WHERE refresh_token_hash = ?",
+            (refresh_hash,),
+        ).fetchone()
+        if not row:
+            return None, None, None, True
+        now_ts = _now_ts()
+        if now_ts > int(row["expires_at"]):
+            conn.execute("DELETE FROM sessions WHERE token = ?", (row["token"],))
+            conn.commit()
+            return None, None, None, True
+
+        new_access = secrets.token_urlsafe(32)
+        new_refresh = secrets.token_urlsafe(32)
+        new_refresh_hash = _hash_refresh_token(new_refresh)
+        now_dt = _now()
+        new_access_exp = int((now_dt + timedelta(seconds=ACCESS_TOKEN_TTL_SECONDS)).timestamp())
+        new_expires_at = int((now_dt + timedelta(days=SESSION_TTL_DAYS)).timestamp())
+        conn.execute(
+            """
+            UPDATE sessions
+            SET token = ?, refresh_token_hash = ?, access_expires_at = ?, expires_at = ?, last_seen_at = ?
+            WHERE token = ?
+            """,
+            (new_access, new_refresh_hash, new_access_exp, new_expires_at, now_dt.isoformat(), row["token"]),
+        )
+        session = self._hydrate_session_payload(conn, row, new_expires_at)
+        conn.commit()
+        return session, new_access, new_refresh, False
+
+    def refresh_session(
+        self, refresh_token: Optional[str], settings: Optional[Settings] = None
+    ) -> dict:
+        cfg = settings or get_settings()
+        cleaned = (refresh_token or "").strip()
+        if not cleaned:
+            raise HTTPException(status_code=401, detail="Refresh token required.")
+        with self._conn(cfg) as conn:
+            session, new_access, new_refresh, expired = self._rotate_session_tokens_conn(conn, cleaned)
+        if not session or not new_access or not new_refresh:
+            raise HTTPException(
+                status_code=401,
+                detail="Session expired or revoked. Please sign in again.",
+            )
+        return {
+            "session_token": new_access,
+            "_refresh_token": new_refresh,
+            "session": session,
+        }
+
+    def get_status(
+        self,
+        token: Optional[str],
+        refresh_token: Optional[str] = None,
+        settings: Optional[Settings] = None,
+    ) -> dict:
         cfg = settings or get_settings()
         session = None
-        if token:
+        rotated_access: Optional[str] = None
+        rotated_refresh: Optional[str] = None
+        session_expired = False
+
+        if token or refresh_token:
             with self._conn(cfg) as conn:
-                row = conn.execute(
-                    "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, created_at FROM sessions WHERE token = ?",
-                    (token,),
-                ).fetchone()
+                now_ts = _now_ts()
+                row = None
+                if token:
+                    row = conn.execute(
+                        "SELECT token, session_id, mode, email, display_name, email_verified, expires_at, access_expires_at, created_at FROM sessions WHERE token = ?",
+                        (token,),
+                    ).fetchone()
                 if row:
-                    if _now_ts() > int(row["expires_at"]):
+                    access_exp = int(row["access_expires_at"] or 0)
+                    if now_ts > int(row["expires_at"]):
                         conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
                         conn.commit()
+                        session_expired = True
+                    elif access_exp and now_ts > access_exp:
+                        if refresh_token:
+                            session, rotated_access, rotated_refresh, session_expired = self._rotate_session_tokens_conn(
+                                conn, refresh_token
+                            )
+                        else:
+                            session_expired = True
                     else:
                         new_expires_at = int((_now() + timedelta(days=SESSION_TTL_DAYS)).timestamp())
                         conn.execute(
                             "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token = ?",
                             (_now().isoformat(), new_expires_at, token),
                         )
-                        two_fa = False
-                        remaining_recovery = 0
-                        if row["email"]:
-                            urow = conn.execute(
-                                "SELECT totp_enabled FROM users WHERE email = ?",
-                                (row["email"],),
-                            ).fetchone()
-                            two_fa = bool(urow and urow["totp_enabled"])
-                            remaining_recovery = self._count_remaining_recovery_codes(conn, str(row["email"]))
+                        session = self._hydrate_session_payload(conn, row, new_expires_at)
                         conn.commit()
-                        session = {
-                            "session_id": row["session_id"],
-                            "mode": row["mode"],
-                            "email": row["email"],
-                            "display_name": row["display_name"],
-                            "email_verified": bool(row["email_verified"]),
-                            "two_factor_enabled": two_fa,
-                            "recovery_codes_remaining": remaining_recovery,
-                            "expires_at": new_expires_at,
-                            "created_at": row["created_at"],
-                        }
+                elif refresh_token:
+                    session, rotated_access, rotated_refresh, session_expired = self._rotate_session_tokens_conn(
+                        conn, refresh_token
+                    )
+                elif token:
+                    session_expired = True
 
-        return {
+        result = {
             "smtp_configured": cfg.smtp_configured,
             "app_env": cfg.app_env,
             "dev_verification_available": cfg.dev_verification_enabled,
             "auth_storage": self.storage_status(cfg),
+            "session_expired": session_expired,
             "email_delivery_notice": (
                 "SMTP email delivery is configured."
                 if cfg.smtp_configured
@@ -852,6 +964,10 @@ class AuthStore:
             ),
             "session": session,
         }
+        if rotated_access and rotated_refresh:
+            result["_rotated_access_token"] = rotated_access
+            result["_rotated_refresh_token"] = rotated_refresh
+        return result
 
     def register(
         self,
@@ -1273,11 +1389,22 @@ class AuthStore:
                 user_agent=user_agent,
             )
 
-    def logout(self, token: Optional[str], settings: Optional[Settings] = None) -> dict:
+    def logout(
+        self,
+        token: Optional[str],
+        refresh_token: Optional[str] = None,
+        settings: Optional[Settings] = None,
+    ) -> dict:
         cfg = settings or get_settings()
-        if token:
+        if token or refresh_token:
             with self._conn(cfg) as conn:
-                conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                if token:
+                    conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                if refresh_token:
+                    conn.execute(
+                        "DELETE FROM sessions WHERE refresh_token_hash = ?",
+                        (_hash_refresh_token(refresh_token),),
+                    )
                 conn.commit()
         return {"status": "logged_out"}
 

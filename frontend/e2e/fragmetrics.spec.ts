@@ -91,8 +91,11 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
 
     await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
     await expect(page).toHaveURL(/\/app\/personal-analytics/);
-    const sessionToken = await page.evaluate(() => localStorage.getItem("fragmetrics_auth_token"));
-    expect(sessionToken).toBeTruthy();
+    const legacyStoredToken = await page.evaluate(() => localStorage.getItem("fragmetrics_auth_token"));
+    expect(legacyStoredToken).toBeNull();
+    const guestCookies = await page.context().cookies();
+    const guestSessionCookie = guestCookies.find((c) => c.name === "fm_session");
+    expect(guestSessionCookie?.httpOnly).toBe(true);
 
     const routes: Array<{ nav: string; url: RegExp; header: string }> = [
       { nav: "Personal Analytics", url: /\/app\/personal-analytics/, header: "VALORANT // PERSONAL ANALYTICS" },
@@ -147,8 +150,8 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     const reloadedY = await page.evaluate(() => window.scrollY || document.documentElement.scrollTop);
     expect(reloadedY).toBeLessThanOrEqual(2);
     expect(await page.title()).toBe("FRAGMETRICS");
-    const tokenAfterReload = await page.evaluate(() => localStorage.getItem("fragmetrics_auth_token"));
-    expect(tokenAfterReload).toBe(sessionToken);
+    const cookiesAfterReload = await page.context().cookies();
+    expect(cookiesAfterReload.some((c) => c.name === "fm_session" && c.value === guestSessionCookie?.value)).toBe(true);
 
     // Same reload scroll-to-top behavior on Settings
     await page.getByRole("link", { name: "Settings" }).click();
@@ -401,8 +404,9 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     expect(consoleErrors).toEqual([]);
   });
 
-  test("5. Full TOTP 2FA Lifecycle, Explicit UI States, Recovery Code, Active Sessions & Refresh Persistence", async ({
+  test("5. Full Auth Session Persistence, Password Toggles, 2FA Lifecycle & Explicit Settings Logout", async ({
     page,
+    browser,
   }) => {
     const testEmail = `e2e_2fa_${Date.now()}@example.com`;
     const testPwd = "Valorant2FA!";
@@ -422,18 +426,60 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/login");
 
-      // Sign in via real UI
+      // Password visibility toggle on Create Account form (both password & confirm password)
+      await page.getByRole("button", { name: /CREATE ACCOUNT/i }).click();
+      const signupPwd = page.getByPlaceholder("Create a strong password");
+      const signupConfirm = page.getByPlaceholder("Confirm password");
+      await signupPwd.fill("TestPass123");
+      await signupConfirm.fill("TestPass123");
+      await expect(signupPwd).toHaveAttribute("type", "password");
+      await expect(signupConfirm).toHaveAttribute("type", "password");
+      await page.getByRole("button", { name: "Show password" }).first().click();
+      await page.getByRole("button", { name: "Show password" }).first().click();
+      await expect(signupPwd).toHaveAttribute("type", "text");
+      await expect(signupConfirm).toHaveAttribute("type", "text");
+      expect(await signupPwd.inputValue()).toBe("TestPass123");
+      await page.getByRole("button", { name: "Hide password" }).first().click();
+      await expect(signupPwd).toHaveAttribute("type", "password");
+
+      // Switch back to Sign In -> test visibility toggle & verify wrong credentials rejected
+      await page.getByRole("button", { name: /SIGN IN/i }).first().click();
       await page.getByPlaceholder("player@domain.com").fill(testEmail);
-      await page.locator('input[type="password"]').first().fill(testPwd);
+      const loginPwdInput = page.getByPlaceholder("Enter your password");
+      await loginPwdInput.fill("WrongPass99!");
+      await page.getByRole("button", { name: "Show password" }).click();
+      await expect(loginPwdInput).toHaveAttribute("type", "text");
+      expect(await loginPwdInput.inputValue()).toBe("WrongPass99!");
+      await page.getByRole("button", { name: "Hide password" }).click();
+      await expect(loginPwdInput).toHaveAttribute("type", "password");
+      await page.locator('button[type="submit"]').click();
+      await expect(page.getByRole("alert")).toContainText(/Invalid email or password/i);
+
+      // Sign in via real UI with valid credentials -> zero tokens stored in localStorage
+      await loginPwdInput.fill(testPwd);
       await page.locator('button[type="submit"]').click();
       await expect(page).toHaveURL(/\/app\/personal-analytics/, { timeout: 15000 });
+      expect(await page.evaluate(() => localStorage.getItem("fragmetrics_auth_token"))).toBeNull();
 
-      // Navigate to Settings -> inspect DISABLED + ACTIVE SESSIONS (1)
-      await page.getByRole("link", { name: "Settings", exact: true }).click();
+      // Navigate across all major routes & reload -> remains authenticated seamlessly
+      for (const routeLabel of ["Data Engineering Pipeline", "Performance Intelligence", "VCT Regions", "Championship History", "Settings"]) {
+        await page.getByRole("link", { name: routeLabel, exact: true }).click();
+        await expect(page.getByRole("link", { name: new RegExp(testEmail.split("@")[0], "i") })).toBeVisible();
+      }
+      await page.reload();
       await expect(page).toHaveURL(/\/app\/settings/);
-      await expect(page.getByTestId("twofa-status-label")).toHaveText("DISABLED");
+      await expect(page.getByTestId("twofa-status-label")).toHaveText("DISABLED", { timeout: 10000 });
       await expect(page.getByText(/ACTIVE SESSIONS \(1\)/i)).toBeVisible();
       await expect(page.getByTestId("active-sessions-error")).toHaveCount(0);
+
+      // Reopen a fresh browser context using saved cookies (simulating browser restart) -> stays logged in
+      const storage = await page.context().storageState();
+      const reopenedContext = await browser.newContext({ storageState: storage });
+      const reopenedPage = await reopenedContext.newPage();
+      await reopenedPage.goto("http://127.0.0.1:5173/app/settings");
+      await expect(reopenedPage.getByTestId("twofa-status-label")).toHaveText("DISABLED", { timeout: 10000 });
+      await expect(reopenedPage.getByRole("link", { name: new RegExp(testEmail.split("@")[0], "i") })).toBeVisible();
+      await reopenedContext.close();
 
       // Click Enable 2FA -> SETUP REQUIRED -> QR code & manual secret key displayed
       await page.getByRole("button", { name: /Enable 2FA/i }).click();
@@ -465,21 +511,41 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
       await page.reload();
       await expect(page.getByTestId("twofa-status-label")).toHaveText("ENABLED", { timeout: 10000 });
 
-      // Logout & sign back in -> requires 2FA verification -> recovery code works once cleanly
-      await page.getByRole("link", { name: new RegExp(testEmail.split("@")[0], "i") }).click();
-      await expect(page).toHaveURL(/\/login/);
-      await page.getByRole("button", { name: /Log Out/i }).click();
+      // Test password toggle inside Settings Disable 2FA form
+      await page.getByRole("button", { name: /Disable 2FA/i }).click();
+      const settingsPwd = page.getByPlaceholder("Account password");
+      await settingsPwd.fill(testPwd);
+      await expect(settingsPwd).toHaveAttribute("type", "password");
+      await page.getByRole("button", { name: "Show password" }).click();
+      await expect(settingsPwd).toHaveAttribute("type", "text");
+      await page.getByRole("button", { name: /Cancel/i }).first().click();
+
+      // Explicit Log Out from Settings -> redirects to landing "/" -> reload stays logged out
+      await page.getByTestId("settings-logout-btn").click();
+      await expect(page).toHaveURL(/\/$/, { timeout: 10000 });
+      await page.goto("/app/settings");
+      await expect(page.getByText(/Guest Mode does not have/i)).toBeVisible({ timeout: 10000 });
+      await page.reload();
+      await expect(page.getByText(/Guest Mode does not have/i)).toBeVisible({ timeout: 10000 });
+
+      // Guest cannot access authenticated 2FA or active sessions endpoints
+      const guestSetupStatus = await page.evaluate(async () => {
+        const res = await fetch("/api/auth/2fa/setup", { method: "POST", credentials: "include" });
+        return res.status;
+      });
+      expect(guestSetupStatus).toBe(401);
+
+      // Sign back in with the same credentials -> 2FA required -> recovery code works once
+      await page.goto("/login");
       await page.getByPlaceholder("player@domain.com").fill(testEmail);
-      await page.locator('input[type="password"]').first().fill(testPwd);
+      await page.getByPlaceholder("Enter your password").fill(testPwd);
       await page.locator('button[type="submit"]').click();
       await expect(page.getByText(/2FA VERIFICATION/i)).toBeVisible({ timeout: 10000 });
 
-      // Submit recovery code once -> authenticates cleanly
       await page.getByPlaceholder("123456 or XXXX-XXXX").fill(firstRecovery);
       await page.getByRole("button", { name: /VERIFY 2FA & SIGN IN/i }).click();
       await expect(page).toHaveURL(/\/app\/personal-analytics/, { timeout: 10000 });
 
-      // Navigate to Settings & confirm remaining recovery codes decremented to 7
       await page.getByRole("link", { name: "Settings", exact: true }).click();
       await expect(page.getByText(/Recovery codes remaining: 7/i)).toBeVisible({ timeout: 10000 });
     } finally {

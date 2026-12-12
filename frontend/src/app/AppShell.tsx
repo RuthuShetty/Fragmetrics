@@ -27,7 +27,7 @@ const PRIMARY_NAV = [
 export function AppShell() {
   const { gameId, gameMeta, themeMode, setThemeMode } = useTheme();
   const { analytics } = useDataset();
-  const { session: authSession } = useAuth();
+  const { session: authSession, initializing: authInitializing } = useAuth();
   const location = useLocation();
 
   const [railOpen, setRailOpen] = useState(false);
@@ -168,9 +168,11 @@ export function AppShell() {
               className="mono"
               style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
             >
-              {authSession?.mode === "authenticated"
-                ? authSession.display_name
-                : "GUEST / LOG IN"}
+              {authInitializing
+                ? "RESTORING..."
+                : authSession?.mode === "authenticated"
+                  ? authSession.display_name
+                  : "GUEST / LOG IN"}
             </span>
           </Link>
 

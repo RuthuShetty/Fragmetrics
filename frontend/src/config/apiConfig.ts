@@ -2,7 +2,9 @@
  * Centralised FRAGMETRICS Backend API Configuration.
  *
  * - Production builds default to https://fragmetrics-api.vercel.app (or VITE_API_BASE_URL when set).
- * - Local development defaults to http://localhost:8000 (or http://127.0.0.1:8000 when served on 127.0.0.1).
+ * - On Vercel browser hosts (*.vercel.app), requests use same-origin `/api/*` rewritten to fragmetrics-api
+ *   so HttpOnly authentication cookies remain first-party across all browsers.
+ * - Local Vite browser dev uses same-origin `/api/*` via Vite proxy to http://127.0.0.1:8000.
  * - Normalises trailing slashes and strips accidental trailing `/api` to prevent `/api/api/...` duplication.
  */
 
@@ -27,11 +29,20 @@ export function resolveApiBaseUrl(): string {
     return configured;
   }
 
+  const isRealBrowser =
+    typeof window !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    !navigator.userAgent?.includes("jsdom");
+
   if (import.meta.env.DEV) {
-    if (typeof window !== "undefined" && window.location.hostname === "127.0.0.1") {
-      return "http://127.0.0.1:8000";
+    if (isRealBrowser) {
+      return "";
     }
     return LOCAL_DEV_API_URL;
+  }
+
+  if (isRealBrowser && window.location.hostname.endsWith(".vercel.app")) {
+    return "";
   }
 
   return PRODUCTION_API_URL;

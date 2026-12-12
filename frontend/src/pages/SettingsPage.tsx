@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Bell,
   BookOpen,
@@ -9,6 +9,7 @@ import {
   Database,
   HelpCircle,
   LogIn,
+  LogOut,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
@@ -16,6 +17,8 @@ import {
 import { useTheme } from "../theme/ThemeProvider";
 import { useAuth } from "../state/AuthContext";
 import { useDataset } from "../state/DatasetContext";
+import { PasswordInput } from "../components/PasswordInput";
+import { PRODUCTION_API_URL } from "../config/apiConfig";
 import type { ThemeMode } from "../theme/tokens";
 import {
   API_BASE_URL,
@@ -186,8 +189,9 @@ function CollapsibleSettingsCard({
 
 export default function SettingsPage() {
   const { themeMode, resolvedTheme, setThemeMode } = useTheme();
-  const { session, statusMeta, refreshStatus, logout } = useAuth();
+  const { session, statusMeta, initializing, refreshStatus, logout } = useAuth();
   const { session: activeDataset, resetAll } = useDataset();
+  const navigate = useNavigate();
 
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [healthChecking, setHealthChecking] = useState(true);
@@ -315,10 +319,11 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
+    if (initializing) return;
     void loadPreferences();
     void loadDatasets();
     void loadSessions();
-  }, [session?.mode, session?.email]);
+  }, [initializing, session?.mode, session?.email]);
 
   const clearFeedback = () => {
     setError(null);
@@ -540,7 +545,6 @@ export default function SettingsPage() {
     clearFeedback();
     try {
       const preservedKeys = new Set([
-        "fragmetrics_auth_token",
         "fragmetrics_game_id",
         "fragmetrics_theme_mode",
         "fragmetrics_accent_id",
@@ -631,17 +635,33 @@ export default function SettingsPage() {
                   SESSION &amp; ACCOUNT STATUS
                 </div>
                 <div style={{ fontSize: "13.5px", fontWeight: 600, marginTop: "4px" }}>
-                  {session?.email ?? session?.display_name ?? "Guest Analyst"} ({session?.mode ?? "guest"})
+                  {initializing
+                    ? "Restoring saved session..."
+                    : `${session?.email ?? session?.display_name ?? "Guest Analyst"} (${session?.mode ?? "guest"})`}
                 </div>
               </div>
-              <Link to="/login" className="fm-btn">
-                <LogIn size={13} /> Manage Sign In / Guest Session
-              </Link>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                <Link to="/login" className="fm-btn">
+                  <LogIn size={13} /> Manage Sign In / Guest Session
+                </Link>
+                {isAuth && (
+                  <button
+                    type="button"
+                    data-testid="settings-logout-btn"
+                    className="fm-btn fm-btn-primary"
+                    onClick={() => {
+                      void logout().then(() => navigate("/"));
+                    }}
+                  >
+                    <LogOut size={13} /> Log Out
+                  </button>
+                )}
+              </div>
             </div>
 
             {healthChecking ? (
               <div className="mono" style={{ fontSize: "12px", color: "var(--text-muted)", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
-                Checking connection to {API_BASE_URL}...
+                Checking connection to {API_BASE_URL || PRODUCTION_API_URL}...
               </div>
             ) : health ? (
               <div style={{ display: "grid", gap: "10px", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
@@ -667,7 +687,7 @@ export default function SettingsPage() {
                     </span>
                   )}
                   <span className="fm-tag">
-                    API: {API_BASE_URL}
+                    API: {API_BASE_URL || (typeof window !== "undefined" ? `${window.location.origin}/api` : PRODUCTION_API_URL)}
                   </span>
                 </div>
               </div>
@@ -714,7 +734,11 @@ export default function SettingsPage() {
         title="Two-Factor Authentication & Active Sessions"
         icon={<ShieldCheck size={17} />}
       >
-        {!isAuth ? (
+        {initializing ? (
+          <div className="fm-panel-elevated" style={{ padding: "14px 16px", fontSize: "13px", color: "var(--text-secondary)" }}>
+            Restoring authentication session...
+          </div>
+        ) : !isAuth ? (
           <div className="fm-panel-elevated" style={{ padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
             <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
               Guest Mode does not have a multi-device session ledger or two-factor authentication. Sign in or create a verified email account to manage 2FA, backup recovery codes, and active sessions.
@@ -858,11 +882,9 @@ export default function SettingsPage() {
                     Enter your account password to generate a new authenticator QR code &amp; secret key. Existing 2FA stays active until the new 6-digit code is verified.
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <input
-                      type="password"
-                      className="fm-input"
+                    <PasswordInput
                       placeholder="Account password"
-                      style={{ maxWidth: "240px" }}
+                      wrapperStyle={{ maxWidth: "240px" }}
                       value={regenSetupPwd}
                       onChange={(e) => setRegenSetupPwd(e.target.value)}
                       required
@@ -883,11 +905,9 @@ export default function SettingsPage() {
                     Generating fresh backup recovery codes invalidates all previous unused codes. Confirm with your account password:
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <input
-                      type="password"
-                      className="fm-input"
+                    <PasswordInput
                       placeholder="Account password"
-                      style={{ maxWidth: "240px" }}
+                      wrapperStyle={{ maxWidth: "240px" }}
                       value={regenRecoveryPwd}
                       onChange={(e) => setRegenRecoveryPwd(e.target.value)}
                       required
@@ -1074,11 +1094,9 @@ export default function SettingsPage() {
                     Confirm disabling 2FA by entering your account password and your current 6-digit authenticator code (or an unused backup recovery code):
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <input
-                      type="password"
-                      className="fm-input"
+                    <PasswordInput
                       placeholder="Account password"
-                      style={{ maxWidth: "220px" }}
+                      wrapperStyle={{ maxWidth: "220px" }}
                       value={disablePwd}
                       onChange={(e) => setDisablePwd(e.target.value)}
                       required
