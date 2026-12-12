@@ -69,20 +69,34 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     expect(cloveMetrics.complete).toBe(true);
     expect(cloveMetrics.naturalWidth).toBeGreaterThan(300);
 
-    // Primary buttons crimson red, zero purple buttons
-    for (const selector of [
-      page.getByRole("link", { name: /EXPLORE ANALYTICS/i }),
-      page.getByRole("link", { name: /Launch Personal Analytics/i }),
-    ]) {
-      const bg = await selector.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(bg).toBe("rgb(209, 43, 55)");
+    // Landing header must NOT contain Log In / Guest or Launch Personal Analytics buttons
+    const landingHeader = page.locator("header.landing-nav");
+    await expect(landingHeader.getByText(/Log In \/ Guest/i)).toHaveCount(0);
+    await expect(landingHeader.getByText(/Launch Personal Analytics/i)).toHaveCount(0);
+    for (const navText of ["Analytics", "Platform", "ETL Pipeline", "VCT Esports"]) {
+      await expect(landingHeader.getByRole("link", { name: navText })).toBeVisible();
     }
+
+    // Hero primary CTA button crimson red, zero purple buttons
+    const exploreBtn = page.getByRole("link", { name: /EXPLORE ANALYTICS/i });
+    const bg = await exploreBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg).toBe("rgb(209, 43, 55)");
 
     await page.waitForTimeout(250);
     await page.screenshot({ path: "../docs/screenshots/v6_landing.png" });
 
-    // Verify PBKDF2 notice removed & Forgot password? recovery view accessible on /login
-    await page.getByRole("link", { name: /Log In \/ Guest/i }).first().click();
+    // LAUNCH PERSONAL ANALYTICS in hero redirects to authentication with preserved destination
+    await page.getByRole("link", { name: /LAUNCH PERSONAL ANALYTICS/i }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fpersonal-analytics/);
+
+    // Direct unauthenticated access to protected routes is blocked & preserves intended URL
+    await page.goto("/app/pipeline");
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fpipeline/);
+
+    // Return to landing and click EXPLORE ANALYTICS -> redirects to /login with preserved destination
+    await page.goto("/");
+    await page.getByRole("link", { name: /EXPLORE ANALYTICS/i }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fpersonal-analytics/);
     expect(await page.title()).toBe("FRAGMETRICS");
     await expect(page.getByText(/Email accounts use PBKDF2 password hashing/i)).toHaveCount(0);
     await page.getByRole("button", { name: /Forgot password\?/i }).click();
@@ -520,13 +534,13 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
       await expect(settingsPwd).toHaveAttribute("type", "text");
       await page.getByRole("button", { name: /Cancel/i }).first().click();
 
-      // Explicit Log Out from Settings -> redirects to landing "/" -> reload stays logged out
+      // Explicit Log Out from Settings -> redirects to landing "/" -> protected routes redirect to /login
       await page.getByTestId("settings-logout-btn").click();
       await expect(page).toHaveURL(/\/$/, { timeout: 10000 });
       await page.goto("/app/settings");
-      await expect(page.getByText(/Guest Mode does not have/i)).toBeVisible({ timeout: 10000 });
-      await page.reload();
-      await expect(page.getByText(/Guest Mode does not have/i)).toBeVisible({ timeout: 10000 });
+      await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fsettings/, { timeout: 10000 });
+      await page.goto("/app/personal-analytics");
+      await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fpersonal-analytics/, { timeout: 10000 });
 
       // Guest cannot access authenticated 2FA or active sessions endpoints
       const guestSetupStatus = await page.evaluate(async () => {
@@ -555,11 +569,11 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
       await expect(secondTab.getByTestId("twofa-status-label")).toHaveText("ENABLED", { timeout: 10000 });
       await expect(secondTab.getByText(/ACTIVE SESSIONS \(1\)/i)).toBeVisible({ timeout: 10000 });
 
-      // Revoking the current session inside Settings logs that user out cleanly
+      // Revoking the current session inside Settings logs that user out & redirects to /login
       const currentRow = secondTab.locator("div", { hasText: "[CURRENT SESSION]" }).filter({ hasText: "Session " }).first();
       await currentRow.getByRole("button", { name: "Revoke", exact: true }).click();
       await currentRow.getByRole("button", { name: "Confirm Revoke", exact: true }).click();
-      await expect(secondTab.getByText(/Guest Mode does not have/i)).toBeVisible({ timeout: 10000 });
+      await expect(secondTab).toHaveURL(/\/login\?next=%2Fapp%2Fsettings/, { timeout: 10000 });
       await secondTab.close();
     } finally {
       execFileSync(

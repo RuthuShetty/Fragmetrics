@@ -54,12 +54,6 @@ interface AuthContextValue {
   refreshStatus: () => Promise<void>;
 }
 
-const GUEST_FALLBACK: AuthSessionInfo = {
-  mode: "guest",
-  email: null,
-  display_name: "Guest Analyst",
-  email_verified: false,
-};
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -114,12 +108,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setSession(st.session);
           setSessionExpired(false);
         } else {
-          setSession(GUEST_FALLBACK);
+          setSession(null);
           setSessionExpired(Boolean(st.session_expired));
         }
       } catch {
-        // On transient backend/network failure, preserve an already authenticated session rather than logging out.
-        setSession((prev) => (prev?.mode === "authenticated" ? prev : GUEST_FALLBACK));
+        // On transient backend/network failure, preserve an already restored session rather than logging out.
+        setSession((prev) => prev);
       } finally {
         bootstrapSettledRef.current = true;
         setInitializing(false);
@@ -274,7 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         // ignore
       }
-      setSession(GUEST_FALLBACK);
+      setSession(null);
       setSessionExpired(false);
       setLoading(false);
     }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   KeyRound,
@@ -36,6 +36,13 @@ export default function LoginPage() {
     logout,
   } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const rawNext =
+    searchParams.get("next") ??
+    ((location.state as { from?: string } | null)?.from ?? null);
+  const redirectTarget =
+    rawNext && rawNext.startsWith("/app") ? rawNext : "/app/personal-analytics";
 
   const [view, setView] = useState<AuthView>("signin");
   const [email, setEmail] = useState("");
@@ -57,7 +64,7 @@ export default function LoginPage() {
   const handleGuest = async () => {
     resetMessages();
     await continueAsGuest();
-    navigate("/app/overview");
+    navigate(redirectTarget, { replace: true });
   };
 
   const handleSignIn = async (e: FormEvent) => {
@@ -74,7 +81,7 @@ export default function LoginPage() {
         setTwoFaChallengeToken(null);
         setTotpCode("");
         setNotice("Signed in successfully.");
-        navigate("/app/personal-analytics");
+        navigate(redirectTarget, { replace: true });
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Two-factor verification failed.");
       }
@@ -96,7 +103,7 @@ export default function LoginPage() {
       setTwoFaChallengeToken(null);
       setTotpCode("");
       setNotice("Signed in successfully.");
-      navigate("/app/personal-analytics");
+      navigate(redirectTarget, { replace: true });
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 403) {
         setError(err.message);
@@ -141,7 +148,7 @@ export default function LoginPage() {
       await verifyEmail(email.trim(), code.trim());
       setChallenge(null);
       setNotice("Email verified and signed in.");
-      navigate("/app/overview");
+      navigate(redirectTarget, { replace: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Verification failed.");
     }
@@ -288,7 +295,7 @@ export default function LoginPage() {
                 type="button"
                 className="fm-btn fm-btn-primary"
                 style={{ padding: "11px 22px" }}
-                onClick={() => navigate("/app/personal-analytics")}
+                onClick={() => navigate(redirectTarget)}
               >
                 Navigate to Website
               </button>
@@ -763,13 +770,13 @@ export default function LoginPage() {
       {session?.mode !== "authenticated" && (
         <section className="fm-panel" style={{ padding: "16px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <ShieldCheck size={16} color="var(--status-good)" />
+            <ShieldCheck size={16} color={session?.mode === "guest" ? "var(--status-good)" : "var(--text-muted)"} />
             <div>
               <div className="mono" style={{ fontSize: "10.5px", color: "var(--text-muted)" }}>
-                ACTIVE SESSION: {session?.mode.toUpperCase() ?? "GUEST"}
+                ACTIVE SESSION: {session ? session.mode.toUpperCase() : "NONE"}
               </div>
               <div style={{ fontSize: "13.5px", fontWeight: 600 }}>
-                {session?.email ?? session?.display_name ?? "Guest Analyst"}
+                {session ? (session.email ?? session.display_name) : "Authentication required (Sign in or Continue as Guest)"}
               </div>
             </div>
           </div>

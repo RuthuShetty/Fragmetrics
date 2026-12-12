@@ -5,13 +5,14 @@ import { AuthProvider, useAuth } from "../state/AuthContext";
 import { apiRequest } from "../services/api";
 
 function AuthProbe() {
-  const { session, initializing, sessionExpired, logout, refreshStatus } = useAuth();
+  const { session, initializing, sessionExpired, continueAsGuest, logout, refreshStatus } = useAuth();
   return (
     <div>
       <span data-testid="init">{String(initializing)}</span>
-      <span data-testid="mode">{session?.mode ?? "loading"}</span>
+      <span data-testid="mode">{session?.mode ?? (initializing ? "loading" : "unauthenticated")}</span>
       <span data-testid="email">{session?.email ?? "none"}</span>
       <span data-testid="expired">{String(sessionExpired)}</span>
+      <button onClick={() => void continueAsGuest()}>guest-btn</button>
       <button onClick={() => void refreshStatus()}>refresh-btn</button>
       <button onClick={() => void logout()}>logout-btn</button>
     </div>
@@ -71,6 +72,20 @@ describe("PasswordInput & AuthContext session persistence", () => {
           status: 200,
           headers: { "Content-Type": "application/json" },
         })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            session: {
+              session_id: "g123",
+              mode: "guest",
+              email: null,
+              display_name: "Guest Analyst",
+              email_verified: false,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
       );
 
     render(
@@ -100,6 +115,11 @@ describe("PasswordInput & AuthContext session persistence", () => {
     expect(screen.getByTestId("email")).toHaveTextContent("agent@valorant.gg");
 
     fireEvent.click(screen.getByText("logout-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("mode")).toHaveTextContent("unauthenticated");
+    });
+
+    fireEvent.click(screen.getByText("guest-btn"));
     await waitFor(() => {
       expect(screen.getByTestId("mode")).toHaveTextContent("guest");
     });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "../theme/ThemeProvider";
@@ -27,7 +27,25 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
     expect(screen.getAllByText(/EVERY STAT MATTERS\./i).length).toBeGreaterThan(0);
     expect(screen.getByText("VALORANT // HOME")).toBeInTheDocument();
     expect(screen.getByText("EXPLORE ANALYTICS")).toBeInTheDocument();
+    expect(screen.getByText("LAUNCH PERSONAL ANALYTICS")).toBeInTheDocument();
     expect(screen.getByText("DISCOVER THE PLATFORM")).toBeInTheDocument();
+
+    // Header must keep section links and remove both Log In / Guest and Launch Personal Analytics buttons
+    const header = document.querySelector("header.landing-nav") as HTMLElement;
+    expect(header).toBeTruthy();
+    expect(header.textContent).toContain("Analytics");
+    expect(header.textContent).toContain("Platform");
+    expect(header.textContent).toContain("ETL Pipeline");
+    expect(header.textContent).toContain("VCT Esports");
+    expect(header.textContent).not.toMatch(/Log In \/ Guest/i);
+    expect(header.textContent).not.toMatch(/Launch Personal Analytics/i);
+
+    // Hero buttons both route to /login with preserved destination
+    const exploreLink = screen.getByRole("link", { name: /EXPLORE ANALYTICS/i });
+    const launchLink = screen.getByRole("link", { name: /LAUNCH PERSONAL ANALYTICS/i });
+    expect(exploreLink.getAttribute("href")).toBe("/login?next=%2Fapp%2Fpersonal-analytics");
+    expect(launchLink.getAttribute("href")).toBe("/login?next=%2Fapp%2Fpersonal-analytics");
+
     expect(screen.getAllByAltText("FRAGMETRICS Kuro logo").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/DEDICATED PLATFORM/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/STRICT VALORANT ROLES/i)).not.toBeInTheDocument();
@@ -71,5 +89,35 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
     expect(screen.queryByPlaceholderText(/Search/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Compare Players/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Explore Players/i)).not.toBeInTheDocument();
+  });
+
+  it("blocks direct access to protected /app routes when unauthenticated and preserves intended destination", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          smtp_configured: true,
+          app_env: "production",
+          dev_verification_available: false,
+          session_expired: false,
+          email_delivery_notice: "SMTP configured.",
+          session: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    window.history.pushState({}, "", "/app/pipeline");
+    render(
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/login");
+      expect(window.location.search).toBe("?next=%2Fapp%2Fpipeline");
+      expect(screen.getByText(/Sign In, Create Account or Continue as Guest/i)).toBeInTheDocument();
+    });
+    window.history.pushState({}, "", "/");
   });
 });

@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { AuthProvider } from "./state/AuthContext";
+import { AuthProvider, useAuth } from "./state/AuthContext";
 import { DatasetProvider } from "./state/DatasetContext";
 import { AppShell } from "./app/AppShell";
 import LandingPage from "./pages/LandingPage";
@@ -69,6 +69,47 @@ function ScrollToTopManager() {
   return null;
 }
 
+function ProtectedAppRoute({ children }: { children: ReactNode }) {
+  const { session, initializing } = useAuth();
+  const location = useLocation();
+
+  if (initializing) {
+    return (
+      <div
+        data-testid="auth-restoring-screen"
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          background: "var(--bg-canvas)",
+          color: "var(--text-secondary)",
+          fontFamily: "var(--font-mono)",
+          fontSize: "12px",
+        }}
+      >
+        RESTORING SESSION...
+      </div>
+    );
+  }
+
+  if (!session) {
+    const intended = `${location.pathname}${location.search}`;
+    const nextParam =
+      intended && intended.startsWith("/app")
+        ? `?next=${encodeURIComponent(intended)}`
+        : "";
+    return (
+      <Navigate
+        to={`/login${nextParam}`}
+        state={{ from: intended }}
+        replace
+      />
+    );
+  }
+
+  return <>{children}</>;
+}
+
 export function App() {
   return (
     <AuthProvider>
@@ -78,7 +119,14 @@ export function App() {
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/app" element={<AppShell />}>
+            <Route
+              path="/app"
+              element={
+                <ProtectedAppRoute>
+                  <AppShell />
+                </ProtectedAppRoute>
+              }
+            >
               <Route index element={<Navigate to="/app/personal-analytics" replace />} />
               <Route path="personal-analytics" element={<PersonalAnalyticsPage />} />
               <Route path="pipeline" element={<DataEngineeringPipelinePage />} />

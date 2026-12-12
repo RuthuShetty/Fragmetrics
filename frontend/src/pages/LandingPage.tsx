@@ -7,7 +7,6 @@ import {
   BarChart3,
   Database,
   Globe2,
-  LogIn,
   ShieldCheck,
   TrendingUp,
   Workflow,
@@ -61,15 +60,6 @@ export default function LandingPage() {
           <a href="#how-it-works">ETL Pipeline</a>
           <a href="#pro-showcase">VCT Esports</a>
         </nav>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <Link to="/login" className="fm-btn">
-            <LogIn size={14} /> Log In / Guest
-          </Link>
-          <Link to="/app/personal-analytics" className="fm-btn fm-btn-primary">
-            Launch Personal Analytics
-          </Link>
-        </div>
       </header>
 
       {/* Hero Section: Left-aligned content group + right-side transparent Clove artwork */}
@@ -94,9 +84,20 @@ export default function LandingPage() {
             </p>
 
             <div className="landing-cta-row">
-              <Link to="/app/personal-analytics" className="fm-btn fm-btn-primary" style={{ padding: "11px 18px" }}>
+              <Link
+                to="/login?next=%2Fapp%2Fpersonal-analytics"
+                className="fm-btn fm-btn-primary"
+                style={{ padding: "11px 18px" }}
+              >
                 EXPLORE ANALYTICS
                 <ArrowRight size={15} />
+              </Link>
+              <Link
+                to="/login?next=%2Fapp%2Fpersonal-analytics"
+                className="fm-btn"
+                style={{ padding: "11px 18px" }}
+              >
+                LAUNCH PERSONAL ANALYTICS
               </Link>
               <button
                 type="button"
