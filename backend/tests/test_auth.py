@@ -444,7 +444,7 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
     ):
         assert table_name in mig_sql
 
-    # 3. Ephemeral Vercel guard when VERCEL=1 and DATABASE_URL is absent
+    # 3. Fail-closed production/Vercel guard: no SQLite or /tmp filesystem fallback in production
     ephemeral_store = AuthStore()
     ephemeral_cfg = Settings(
         _env_file=None,
@@ -455,23 +455,41 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
     )
     monkeypatch.setenv("VERCEL", "1")
     diag = ephemeral_store.storage_status(ephemeral_cfg)
-    assert diag["backend"] == "ephemeral_serverless_sqlite"
+    assert diag["backend"] == "postgresql_missing"
     assert diag["persistent"] is False
     assert "DATABASE_URL" in diag["missing_config"]
+    assert "AUTH_SECRET_KEY" in diag["missing_config"]
 
-    # Unauthenticated/guest caller MUST still receive 401 before the 503 storage guard
-    guest_eph = ephemeral_store.start_guest(settings=ephemeral_cfg)
+    # Unauthenticated caller still receives 401 cleanly before any storage check
     try:
-        ephemeral_store.setup_two_factor(guest_eph["session_token"], settings=ephemeral_cfg)
-        assert False, "Guest must get 401 before 503 check"
+        ephemeral_store.setup_two_factor(None, settings=ephemeral_cfg)
+        assert False, "Unauthenticated caller must get 401"
     except Exception as exc:
         assert getattr(exc, "status_code", None) == 401
 
-    # Authenticated caller on ephemeral Vercel storage receives explicit 503 instead of pretending 2FA persisted
+    # Session creation & database access refuse SQLite fallback in production/Vercel (503)
+    try:
+        ephemeral_store.start_guest(settings=ephemeral_cfg)
+        assert False, "Must refuse SQLite /tmp fallback in production without DATABASE_URL"
+    except Exception as exc:
+        assert getattr(exc, "status_code", None) == 503
+
+    # Keystore refuses /tmp .key file generation when AUTH_SECRET_KEY is missing in production/Vercel (503)
+    from app.core.auth_store import _stable_keystore_bytes
+
+    try:
+        _stable_keystore_bytes(
+            Settings(_env_file=None, app_env="production", database_url="postgresql://u:p@ep-test.aws.neon.tech/db", auth_secret_key="")
+        )
+        assert False, "Must refuse /tmp keystore file fallback in production without AUTH_SECRET_KEY"
+    except Exception as exc:
+        assert getattr(exc, "status_code", None) == 503
+
+    # Authenticated caller without persistent storage receives explicit 503 on 2FA setup
     monkeypatch.setattr(ephemeral_store, "_require_authenticated_email", lambda tok, cfg: "authed@example.com")
     try:
         ephemeral_store.setup_two_factor("valid-sess-tok", settings=ephemeral_cfg)
-        assert False, "Must refuse 2FA setup on ephemeral serverless storage without DATABASE_URL"
+        assert False, "Must refuse 2FA setup on production storage without DATABASE_URL"
     except Exception as exc:
         assert getattr(exc, "status_code", None) == 503
 
@@ -590,12 +608,14 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
     reg = pg_store.register("pguser@example.com", "PgSecret1", "PgSecret1", settings=pg_cfg)
     ver = pg_store.verify_email("pguser@example.com", reg["dev_only_verification_code"], settings=pg_cfg)
     tok = ver["session_token"]
+    ref = ver["_refresh_token"]
 
     setup = pg_store.setup_two_factor(tok, settings=pg_cfg)
     enabled = pg_store.enable_two_factor(tok, compute_totp(setup["secret"]), settings=pg_cfg)
     assert enabled["enabled"] is True
+    recovery_code = enabled["recovery_codes"][0]
 
-    # Simulate fresh serverless instance (new AuthStore) reading the same PostgreSQL tables
+    # Simulate fresh serverless instance (new AuthStore) reading & rotating sessions + recovery codes in PostgreSQL
     fresh_instance_store = AuthStore()
     fresh_instance_store._initialised_pg_urls.add(pg_cfg.database_url)
     status = fresh_instance_store.get_status(tok, settings=pg_cfg)
@@ -603,6 +623,21 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
     assert status["session"]["email"] == "pguser@example.com"
     assert status["session"]["two_factor_enabled"] is True
     assert len(fresh_instance_store.list_active_sessions(tok, settings=pg_cfg)) == 1
+
+    # Refresh token rotation succeeds across instances and invalidates old refresh token
+    rotated = fresh_instance_store.refresh_session(ref, settings=pg_cfg)
+    assert rotated["session_token"] != tok
+    try:
+        pg_store.refresh_session(ref, settings=pg_cfg)
+        assert False, "Old refresh token must be invalidated in PostgreSQL after rotation"
+    except Exception as exc:
+        assert getattr(exc, "status_code", None) == 401
+
+    # Password login + single-use recovery code persists across serverless instances
+    chal = fresh_instance_store.login("pguser@example.com", "PgSecret1", settings=pg_cfg)
+    assert chal["status"] == "two_factor_required"
+    logged = pg_store.verify_two_factor_login(chal["challenge_token"], recovery_code, settings=pg_cfg)
+    assert logged["session"]["recovery_codes_remaining"] == 7
     pg_sim_db.close()
 
 

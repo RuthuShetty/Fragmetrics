@@ -1,9 +1,11 @@
 """FRAGMETRICS FastAPI entrypoint."""
 
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.db.postgres_repo import postgres_repo
 from app.api.routes_health import router as health_router
 from app.api.routes_games import router as games_router
 from app.api.routes_datasets import router as datasets_router
@@ -12,9 +14,16 @@ from app.api.routes_vct import router as vct_router
 from app.api.routes_auth import router as auth_router
 from app.api.routes_settings import router as settings_router
 
+logger = logging.getLogger("fragmetrics.app")
+
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    if settings.postgres_configured:
+        mig = postgres_repo.run_migrations(settings)
+        if not mig.get("applied"):
+            logger.warning("Startup PostgreSQL migration did not apply: %s", mig)
+
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,

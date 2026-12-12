@@ -200,3 +200,38 @@ def test_postgres_repository_unconfigured_and_mocked_transaction() -> None:
         )
     assert res["persisted"] is True
     assert mock_conn.execute.call_count >= 5
+
+
+def test_neon_postgres_url_normalisation_pooler_flags_and_idempotent_migrations() -> None:
+    from app.db.postgres_repo import PostgresRepository, normalise_postgres_url
+
+    # 1. Normalises postgres:// scheme and automatically enables sslmode=require for Neon remote hosts
+    neon_url = normalise_postgres_url(
+        "postgres://neondb_owner:secret@ep-cool-hall-pooler.us-east-2.aws.neon.tech/neondb"
+    )
+    assert neon_url.startswith("postgresql://")
+    assert "sslmode=require" in neon_url
+
+    # Preserves existing sslmode and avoids forcing SSL on localhost dev Postgres
+    assert "sslmode=verify-full" in normalise_postgres_url(
+        "postgresql://u:p@ep-host.aws.neon.tech/db?sslmode=verify-full"
+    )
+    assert "sslmode=" not in normalise_postgres_url("postgresql://u:p@localhost:5432/fragmetrics")
+
+    # 2. Verify psycopg.connect passes PgBouncer/Neon serverless-safe arguments (prepare_threshold=None, connect_timeout=10)
+    repo = PostgresRepository()
+    neon_cfg = Settings(
+        _env_file=None,
+        database_url="postgresql://neondb_owner:secret@ep-cool-hall-pooler.us-east-2.aws.neon.tech/neondb",
+    )
+    mock_conn = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    mock_conn.transaction.return_value.__enter__.return_value = mock_conn
+    with patch("psycopg.connect", return_value=mock_conn) as mock_connect:
+        mig = repo.run_migrations(settings=neon_cfg)
+        assert mig["applied"] is True
+        assert mig["versions"] == ["001_init_valorant_etl", "002_init_auth_2fa"]
+        _, kwargs = mock_connect.call_args
+        assert kwargs.get("prepare_threshold") is None
+        assert kwargs.get("connect_timeout") == 10
+        assert "sslmode=require" in mock_connect.call_args[0][0]

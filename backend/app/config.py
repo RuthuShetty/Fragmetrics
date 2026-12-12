@@ -1,6 +1,7 @@
 """Application configuration via environment variables (backend-only)."""
 
 from functools import lru_cache
+import os
 from pathlib import Path
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -50,6 +51,10 @@ class Settings(BaseSettings):
     @property
     def postgres_configured(self) -> bool:
         return bool(self.database_url.strip())
+
+    @property
+    def is_production_runtime(self) -> bool:
+        return self.app_env.strip().lower() == "production" or bool(os.environ.get("VERCEL"))
 
     @property
     def max_upload_bytes(self) -> int:

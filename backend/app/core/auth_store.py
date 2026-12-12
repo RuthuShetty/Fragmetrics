@@ -115,6 +115,15 @@ def _stable_keystore_bytes(settings: Settings) -> bytes:
     if configured:
         return hashlib.sha256(configured.encode("utf-8")).digest()
 
+    if settings.is_production_runtime:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "AUTH_SECRET_KEY environment variable is required in production/Vercel so "
+                "verification codes, encrypted TOTP secrets, and backup recovery codes persist across serverless instances."
+            ),
+        )
+
     db_path = _default_db_path(settings)
     key_path = db_path.with_suffix(".key")
     cache_key = str(key_path.resolve()) if key_path.is_absolute() else str(key_path)
@@ -349,31 +358,31 @@ class AuthStore:
 
     def is_ephemeral_serverless(self, settings: Optional[Settings] = None) -> bool:
         cfg = settings or get_settings()
-        return bool(os.environ.get("VERCEL")) and not self._use_postgres(cfg) and self._explicit_db_path is None
+        return cfg.is_production_runtime and not self._use_postgres(cfg) and self._explicit_db_path is None
 
     def storage_status(self, settings: Optional[Settings] = None) -> Dict[str, Any]:
         cfg = settings or get_settings()
         pg_ok = bool(cfg.postgres_configured)
-        vercel = bool(os.environ.get("VERCEL"))
+        prod_runtime = cfg.is_production_runtime
         if self._use_postgres(cfg):
             backend = "postgresql"
             persistent = True
             missing: List[str] = []
-            notice = "Authentication sessions, TOTP secrets, and backup recovery codes persist in PostgreSQL."
-        elif vercel and self._explicit_db_path is None:
-            backend = "ephemeral_serverless_sqlite"
+            notice = "Authentication, sessions, refresh tokens, TOTP secrets, and recovery codes persist in PostgreSQL."
+        elif prod_runtime and self._explicit_db_path is None:
+            backend = "postgresql_missing"
             persistent = False
             missing = ["DATABASE_URL"]
             notice = (
-                "DATABASE_URL is not configured on this Vercel serverless deployment. "
-                "SQLite /tmp storage resets across instances — configure PostgreSQL (DATABASE_URL) in Vercel to persist sessions and 2FA."
+                "DATABASE_URL is missing in this production/Vercel environment. "
+                "SQLite and temporary filesystem fallbacks are disabled — configure PostgreSQL (DATABASE_URL) in Vercel."
             )
         else:
             backend = "local_sqlite"
             persistent = True
             missing = []
-            notice = "Using local disk SQLite authentication storage."
-        if vercel and not cfg.auth_secret_key.strip() and "AUTH_SECRET_KEY" not in missing:
+            notice = "Using local disk SQLite authentication storage (development mode)."
+        if prod_runtime and not cfg.auth_secret_key.strip() and "AUTH_SECRET_KEY" not in missing:
             missing.append("AUTH_SECRET_KEY")
         return {
             "backend": backend,
@@ -389,27 +398,15 @@ class AuthStore:
             raise HTTPException(
                 status_code=503,
                 detail=(
-                    "Persistent PostgreSQL storage (DATABASE_URL) is required on Vercel before enabling 2FA "
-                    "so secrets and recovery codes cannot be lost across serverless instances. "
-                    "Add DATABASE_URL in Vercel Environment Variables."
+                    "Persistent PostgreSQL storage (DATABASE_URL) is required in production/Vercel "
+                    "before enabling 2FA. Add DATABASE_URL in Vercel Environment Variables."
                 ),
             )
 
     def _init_pg_schema(self, pg_conn: Any) -> None:
-        migrations_dir = Path(__file__).resolve().parents[1] / "db" / "migrations"
-        for fname in ("001_init_valorant_etl.sql", "002_init_auth_2fa.sql"):
-            fpath = migrations_dir / fname
-            if fpath.exists():
-                sql_script = fpath.read_text(encoding="utf-8")
-                statements = []
-                for chunk in sql_script.split(";"):
-                    lines = [ln for ln in chunk.splitlines() if not ln.strip().startswith("--")]
-                    stmt = "\n".join(lines).strip()
-                    if stmt:
-                        statements.append(stmt)
-                with pg_conn.cursor() as cur:
-                    for stmt in statements:
-                        cur.execute(stmt)
+        from app.db.postgres_repo import postgres_repo
+
+        postgres_repo.apply_migrations_on_conn(pg_conn)
         pg_conn.commit()
 
     def _conn(self, settings: Settings) -> Any:
@@ -437,6 +434,15 @@ class AuthStore:
                     ) from exc
                 self._initialised_pg_urls.add(pg_key)
             return _PostgresAuthConnection(pg_conn, dict_row)
+
+        if self._explicit_db_path is None and settings.is_production_runtime:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "PostgreSQL (DATABASE_URL) is required in production/Vercel; "
+                    "SQLite and temporary /tmp storage fallbacks are disabled."
+                ),
+            )
 
         path = self._explicit_db_path or _default_db_path(settings)
         path.parent.mkdir(parents=True, exist_ok=True)
