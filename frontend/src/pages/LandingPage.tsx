@@ -92,13 +92,6 @@ export default function LandingPage() {
                 EXPLORE ANALYTICS
                 <ArrowRight size={15} />
               </Link>
-              <Link
-                to="/login?next=%2Fapp%2Fpersonal-analytics"
-                className="fm-btn"
-                style={{ padding: "11px 18px" }}
-              >
-                LAUNCH PERSONAL ANALYTICS
-              </Link>
               <button
                 type="button"
                 onClick={scrollToDiscover}

@@ -655,7 +655,8 @@ export default function SettingsPage() {
                     data-testid="settings-logout-btn"
                     className="fm-btn fm-btn-primary"
                     onClick={() => {
-                      void logout().then(() => navigate("/"));
+                      navigate("/", { replace: true });
+                      void logout();
                     }}
                   >
                     <LogOut size={13} /> Log Out

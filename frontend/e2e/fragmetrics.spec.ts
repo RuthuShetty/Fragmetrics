@@ -69,25 +69,52 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     expect(cloveMetrics.complete).toBe(true);
     expect(cloveMetrics.naturalWidth).toBeGreaterThan(300);
 
-    // Landing header must NOT contain Log In / Guest or Launch Personal Analytics buttons
+    // Landing header and full page must NOT contain Log In / Guest or Launch Personal Analytics buttons
     const landingHeader = page.locator("header.landing-nav");
     await expect(landingHeader.getByText(/Log In \/ Guest/i)).toHaveCount(0);
-    await expect(landingHeader.getByText(/Launch Personal Analytics/i)).toHaveCount(0);
+    await expect(page.getByText(/LAUNCH PERSONAL ANALYTICS/i)).toHaveCount(0);
     for (const navText of ["Analytics", "Platform", "ETL Pipeline", "VCT Esports"]) {
       await expect(landingHeader.getByRole("link", { name: navText })).toBeVisible();
     }
 
-    // Hero primary CTA button crimson red, zero purple buttons
+    // Hero CTA row must have ONLY two side-by-side buttons: EXPLORE ANALYTICS + DISCOVER THE PLATFORM
+    const ctaControls = page.locator(".landing-cta-row a, .landing-cta-row button");
+    await expect(ctaControls).toHaveCount(2);
     const exploreBtn = page.getByRole("link", { name: /EXPLORE ANALYTICS/i });
+    const discoverBtn = page.getByRole("button", { name: /DISCOVER THE PLATFORM/i });
+    await expect(exploreBtn).toBeVisible();
+    await expect(discoverBtn).toBeVisible();
     const bg = await exploreBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg).toBe("rgb(209, 43, 55)");
+    const exploreBoxDesktop = await exploreBtn.boundingBox();
+    const discoverBoxDesktop = await discoverBtn.boundingBox();
+    expect(exploreBoxDesktop).toBeTruthy();
+    expect(discoverBoxDesktop).toBeTruthy();
+    expect(exploreBoxDesktop!.x).toBeLessThan(discoverBoxDesktop!.x);
+    expect(Math.abs(exploreBoxDesktop!.y - discoverBoxDesktop!.y)).toBeLessThan(4);
+
+    // Tablet & Mobile responsive verification: never reappears, no horizontal overflow
+    for (const vp of [
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      await expect(page.getByText(/LAUNCH PERSONAL ANALYTICS/i)).toHaveCount(0);
+      await expect(ctaControls).toHaveCount(2);
+      const overflowPx = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflowPx).toBeLessThanOrEqual(2);
+    }
+    await page.setViewportSize({ width: 1366, height: 820 });
 
     await page.waitForTimeout(250);
     await page.screenshot({ path: "../docs/screenshots/v6_landing.png" });
 
-    // LAUNCH PERSONAL ANALYTICS in hero redirects to authentication with preserved destination
-    await page.getByRole("link", { name: /LAUNCH PERSONAL ANALYTICS/i }).click();
-    await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fpersonal-analytics/);
+    // DISCOVER THE PLATFORM scrolls to Platform section (#what-is-fragmetrics)
+    await discoverBtn.click();
+    await page.waitForTimeout(350);
+    const scrollAfterDiscover = await page.evaluate(() => window.scrollY);
+    expect(scrollAfterDiscover).toBeGreaterThan(200);
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     // Direct unauthenticated access to protected routes is blocked & preserves intended URL
     await page.goto("/app/pipeline");

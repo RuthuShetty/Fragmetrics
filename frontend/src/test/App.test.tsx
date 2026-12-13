@@ -27,8 +27,8 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
     expect(screen.getAllByText(/EVERY STAT MATTERS\./i).length).toBeGreaterThan(0);
     expect(screen.getByText("VALORANT // HOME")).toBeInTheDocument();
     expect(screen.getByText("EXPLORE ANALYTICS")).toBeInTheDocument();
-    expect(screen.getByText("LAUNCH PERSONAL ANALYTICS")).toBeInTheDocument();
     expect(screen.getByText("DISCOVER THE PLATFORM")).toBeInTheDocument();
+    expect(screen.queryByText(/LAUNCH PERSONAL ANALYTICS/i)).not.toBeInTheDocument();
 
     // Header must keep section links and remove both Log In / Guest and Launch Personal Analytics buttons
     const header = document.querySelector("header.landing-nav") as HTMLElement;
@@ -40,11 +40,15 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
     expect(header.textContent).not.toMatch(/Log In \/ Guest/i);
     expect(header.textContent).not.toMatch(/Launch Personal Analytics/i);
 
-    // Hero buttons both route to /login with preserved destination
+    // Hero CTA row must contain ONLY EXPLORE ANALYTICS (red link to /login) and DISCOVER THE PLATFORM (scroll button)
+    const ctaRow = document.querySelector(".landing-cta-row") as HTMLElement;
+    expect(ctaRow).toBeTruthy();
+    const ctaControls = ctaRow.querySelectorAll("a, button");
+    expect(ctaControls.length).toBe(2);
     const exploreLink = screen.getByRole("link", { name: /EXPLORE ANALYTICS/i });
-    const launchLink = screen.getByRole("link", { name: /LAUNCH PERSONAL ANALYTICS/i });
+    const discoverBtn = screen.getByRole("button", { name: /DISCOVER THE PLATFORM/i });
     expect(exploreLink.getAttribute("href")).toBe("/login?next=%2Fapp%2Fpersonal-analytics");
-    expect(launchLink.getAttribute("href")).toBe("/login?next=%2Fapp%2Fpersonal-analytics");
+    expect(discoverBtn).toBeInTheDocument();
 
     expect(screen.getAllByAltText("FRAGMETRICS Kuro logo").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/DEDICATED PLATFORM/i)).not.toBeInTheDocument();
