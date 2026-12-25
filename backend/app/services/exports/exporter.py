@@ -8,10 +8,29 @@ from app.core.store import DatasetRecord
 from app.services.analytics.engine import build_analytics_payload
 
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitize_cell(val: object) -> object:
+    if isinstance(val, str) and val and val[0] in _FORMULA_PREFIXES:
+        return "'" + val
+    return val
+
+
+def _sanitize_frame(df: pd.DataFrame) -> pd.DataFrame:
+    safe_df = df.copy()
+    safe_df.columns = [_sanitize_cell(str(col)) for col in safe_df.columns]
+    for col in safe_df.columns:
+        if pd.api.types.is_object_dtype(safe_df[col]) or pd.api.types.is_string_dtype(safe_df[col]):
+            safe_df[col] = safe_df[col].map(_sanitize_cell)
+    return safe_df
+
+
 def export_standardised_csv(record: DatasetRecord) -> Tuple[bytes, str]:
     df = record.clean_df if record.clean_df is not None else record.raw_df
+    safe_df = _sanitize_frame(df)
     buf = io.StringIO()
-    df.to_csv(buf, index=False)
+    safe_df.to_csv(buf, index=False)
     filename = f"fragmetrics_{record.dataset_id}_standardised.csv"
     return buf.getvalue().encode("utf-8"), filename
 
@@ -52,11 +71,15 @@ def export_excel_report(record: DatasetRecord) -> Tuple[bytes, str]:
         if isinstance(export_df[col].dtype, pd.DatetimeTZDtype):
             export_df[col] = export_df[col].dt.tz_localize(None)
 
+    safe_export_df = _sanitize_frame(export_df)
+    safe_metrics_df = _sanitize_frame(metrics_df)
+    safe_quality_df = _sanitize_frame(quality_df)
+
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as writer:
-        export_df.to_excel(writer, sheet_name="Standardised Data", index=False)
-        metrics_df.to_excel(writer, sheet_name="Calculated Metrics", index=False)
-        quality_df.to_excel(writer, sheet_name="Data Quality", index=False)
+        safe_export_df.to_excel(writer, sheet_name="Standardised Data", index=False)
+        safe_metrics_df.to_excel(writer, sheet_name="Calculated Metrics", index=False)
+        safe_quality_df.to_excel(writer, sheet_name="Data Quality", index=False)
 
     filename = f"fragmetrics_{record.dataset_id}_report.xlsx"
     return buf.getvalue(), filename

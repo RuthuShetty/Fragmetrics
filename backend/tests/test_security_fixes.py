@@ -699,6 +699,73 @@ def test_10_support_endpoint_requires_session_limits_length_and_rate_and_passes_
         assert 429 in statuses, f"Expected 429 rate limit on support form, got {statuses}"
 
 
+def test_11_csv_and_xlsx_exports_neutralise_formula_injection_keeping_numbers(tmp_path: Path) -> None:
+    import csv
+    import io
+    import openpyxl
+
+    cfg = _dev_settings(tmp_path)
+    test_auth = AuthStore(db_path=tmp_path / "exp_inj_auth.db")
+    tok = test_auth.start_guest(settings=cfg)["session_token"]
+    app = create_app()
+    client = TestClient(app)
+
+    dangerous_csv = (
+        "=CMD,match_id,kills,score_delta,player,notes\n"
+        "x,M1,10,-15,=1+1,+SUM(1;2)\n"
+        "y,M2,12,-3.5,@HYPERLINK(\"http://evil\"),-evil()\n"
+        "z,M3,8,5,\t=2+2,\"\r=3+3\"\n"
+    ).encode("utf-8")
+
+    with (
+        patch("app.core.auth_store.auth_store", test_auth),
+        patch("app.api.routes_datasets.auth_store", test_auth),
+        patch("app.core.auth_store.get_settings", lambda: cfg),
+    ):
+        up = client.post(
+            "/api/datasets/upload",
+            headers={"X-FM-Session": tok},
+            files={"file": ("inj.csv", BytesIO(dangerous_csv), "text/csv")},
+        )
+        assert up.status_code == 200
+        ds_id = up.json()["dataset_id"]
+
+        csv_res = client.get(f"/api/datasets/{ds_id}/export/csv", headers={"X-FM-Session": tok})
+        assert csv_res.status_code == 200
+        rows = list(csv.reader(io.StringIO(csv_res.content.decode("utf-8"), newline="")))
+        headers = rows[0]
+        assert headers[0] == "'=CMD"
+        assert rows[1][4] == "'=1+1"
+        assert rows[1][5] == "'+SUM(1;2)"
+        assert rows[2][4].startswith("'@")
+        assert rows[2][5] == "'-evil()"
+        assert rows[3][4].startswith("'\t")
+        assert rows[3][5].startswith("'\r")
+        # Real numeric negative values must stay unprefixed numbers
+        assert rows[1][3] in ("-15", "-15.0")
+        assert rows[2][3] == "-3.5"
+
+        xlsx_res = client.get(f"/api/datasets/{ds_id}/export/xlsx", headers={"X-FM-Session": tok})
+        assert xlsx_res.status_code == 200
+        wb = openpyxl.load_workbook(io.BytesIO(xlsx_res.content), data_only=False)
+        ws = wb["Standardised Data"]
+        sheet_rows = list(ws.iter_rows(values_only=True))
+        assert sheet_rows[0][0] == "'=CMD"
+        assert sheet_rows[1][4] == "'=1+1"
+        assert sheet_rows[1][5] == "'+SUM(1;2)"
+        assert str(sheet_rows[2][4]).startswith("'@")
+        assert sheet_rows[2][5] == "'-evil()"
+        # Real numeric negative cells remain numeric
+        assert isinstance(sheet_rows[1][3], (int, float)) and sheet_rows[1][3] == -15
+        assert isinstance(sheet_rows[2][3], (int, float)) and sheet_rows[2][3] == -3.5
+
+        q_ws = wb["Data Quality"]
+        q_rows = list(q_ws.iter_rows(values_only=True))
+        col_names = [r[0] for r in q_rows[1:]]
+        assert "'=CMD" in col_names
+
+
+
 
 
 
