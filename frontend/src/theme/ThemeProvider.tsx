@@ -151,6 +151,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--game-ambient", game.ambient);
     root.style.setProperty("--user-accent", userAccent);
     root.style.setProperty("--user-accent-soft", userSoft);
+    root.style.setProperty("--user-accent-glow", `0 0 14px ${userAccent}66`);
   }, [gameId, resolvedTheme, accentId]);
 
   const value = useMemo<ThemeContextValue>(

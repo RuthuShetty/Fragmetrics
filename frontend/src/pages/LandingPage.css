@@ -94,6 +94,8 @@
   padding: 4px 10px;
   border: 1px solid var(--game-accent);
   background: var(--game-accent-soft);
+  box-shadow: var(--glow-red);
+  text-shadow: var(--glow-text-red);
   border-radius: var(--radius-xs);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -113,6 +115,7 @@
 
 .landing-h1-accent {
   color: var(--game-accent);
+  text-shadow: 0 0 22px rgba(255, 59, 78, 0.36);
   transition: color 240ms ease;
 }
 
@@ -143,6 +146,7 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--game-accent);
+  text-shadow: var(--glow-text-red);
   margin-bottom: 10px;
 }
 

@@ -80,9 +80,11 @@ export default function ChampionshipHistoryPage() {
                 <span
                   className="fm-tag"
                   style={{
-                    borderColor: "#22D3C0",
-                    color: "#22D3C0",
+                    borderColor: "var(--game-hover)",
+                    color: "var(--game-hover)",
                     background: "rgba(10, 14, 18, 0.86)",
+                    boxShadow: "var(--glow-teal)",
+                    textShadow: "var(--glow-text-teal)",
                     fontWeight: 700,
                   }}
                 >
@@ -267,10 +269,28 @@ export default function ChampionshipHistoryPage() {
                         : c.level === "International"
                           ? "2px solid var(--user-accent)"
                           : undefined,
+                    boxShadow:
+                      c.level === "World Championship"
+                        ? "var(--glow-good)"
+                        : c.level === "International"
+                          ? "var(--user-accent-glow)"
+                          : undefined,
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                    <span className="fm-tag" style={{ borderColor: levelColor, color: levelColor }}>
+                    <span
+                      className="fm-tag"
+                      style={{
+                        borderColor: levelColor,
+                        color: levelColor,
+                        textShadow:
+                          c.level === "World Championship"
+                            ? "var(--glow-text-good)"
+                            : c.level === "International"
+                              ? "var(--glow-text-red)"
+                              : undefined,
+                      }}
+                    >
                       <Award size={11} />
                       {c.level.toUpperCase()}
                     </span>

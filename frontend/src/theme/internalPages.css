@@ -86,11 +86,13 @@ html {
 
 .fm-step-item.is-done {
   border-color: var(--status-good);
+  box-shadow: var(--glow-good);
 }
 
 .fm-step-item.is-active {
   border-color: var(--game-primary);
   background: var(--game-accent-soft);
+  box-shadow: var(--glow-red);
 }
 
 .fm-table {
@@ -177,6 +179,7 @@ html {
 
 .fm-picker-trigger:hover {
   border-color: var(--game-hover);
+  box-shadow: none;
 }
 
 .fm-picker-menu {
@@ -214,6 +217,7 @@ html {
 .fm-picker-option:hover {
   background: var(--game-hover-soft);
   border-color: var(--game-hover);
+  box-shadow: var(--glow-teal);
 }
 
 .fm-picker-option.is-chosen {

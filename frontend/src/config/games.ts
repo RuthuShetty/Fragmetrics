@@ -52,11 +52,11 @@ export const GAME_REGISTRY: Record<GameId, GameVisualMeta> = {
     accent: "#E13B45",
     accentLight: "#C8232E",
     secondary: "#A8242C",
-    hover: "#22D3C0",
+    hover: "#00F5DC",
     hoverLight: "#0D8579",
     highlight: "#FF5A64",
     ambient: "rgba(225, 59, 69, 0.055)",
-    chartSeries: ["#E13B45", "#22D3C0", "#3DD68C", "#8B98A8"],
+    chartSeries: ["#E13B45", "#00F5DC", "#2EFF9F", "#9BB4CC"],
     identifierHint: "Email Account + Match Logs",
     apiNote:
       "Personal analytics runs on user-uploaded CSV and Excel VALORANT datasets with 9-stage ETL and optional PostgreSQL persistence.",

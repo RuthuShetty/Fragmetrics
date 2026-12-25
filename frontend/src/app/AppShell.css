@@ -109,18 +109,20 @@
   color: var(--text-primary);
   border-color: var(--game-hover);
   background: var(--game-hover-soft);
+  box-shadow: var(--glow-teal);
 }
 
 .shell-nav-tab.is-active {
   color: var(--text-primary);
   background: var(--game-accent-soft);
   border-color: var(--game-primary);
-  box-shadow: inset 0 0 0 1px var(--game-primary);
+  box-shadow: inset 0 0 0 1px var(--game-primary), var(--glow-red);
 }
 
 .shell-nav-tab.is-active:hover {
   border-color: var(--game-hover);
   background: var(--game-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--game-primary), var(--glow-teal);
 }
 
 .shell-topbar-right {
@@ -193,12 +195,14 @@
   color: var(--text-primary);
   border-color: var(--game-hover);
   background: var(--game-hover-soft);
+  box-shadow: var(--glow-teal);
 }
 
 .shell-subnav-link.is-active {
   color: var(--text-primary);
   border-color: var(--user-accent);
   background: var(--user-accent-soft);
+  box-shadow: var(--user-accent-glow);
 }
 
 .shell-workspace {

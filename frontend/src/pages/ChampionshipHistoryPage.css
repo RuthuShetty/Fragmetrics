@@ -92,6 +92,7 @@
 
 .champ-hof-card:hover {
   border-color: var(--game-hover);
+  box-shadow: var(--glow-teal);
   transform: translateY(-2px);
 }
 

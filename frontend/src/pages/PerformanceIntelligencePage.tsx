@@ -520,14 +520,14 @@ export default function PerformanceIntelligencePage() {
                 </div>
                 <div className="kpi-cell">
                   <div className="kpi-label">Win Rate</div>
-                  <div className="kpi-value" style={{ color: "var(--status-good)" }}>
+                  <div className="kpi-value" style={{ color: "var(--status-good)", textShadow: "var(--glow-text-good)" }}>
                     {summary.win_rate !== null && summary.win_rate !== undefined ? `${summary.win_rate}%` : "—"}
                   </div>
                   <div className="kpi-sub">Cumulative match outcomes</div>
                 </div>
                 <div className="kpi-cell">
                   <div className="kpi-label">Overall K/D</div>
-                  <div className="kpi-value" style={{ color: "var(--game-primary)" }}>
+                  <div className="kpi-value" style={{ color: "var(--game-primary)", textShadow: "var(--glow-text-red)" }}>
                     {fmtNum(summary.kd_ratio)}
                   </div>
                   <div className="kpi-sub">
@@ -541,7 +541,7 @@ export default function PerformanceIntelligencePage() {
                 </div>
                 <div className="kpi-cell">
                   <div className="kpi-label">Avg ACS</div>
-                  <div className="kpi-value" style={{ color: "var(--game-hover)" }}>
+                  <div className="kpi-value" style={{ color: "var(--game-hover)", textShadow: "var(--glow-text-teal)" }}>
                     {summary.avg_acs !== null && summary.avg_acs !== undefined ? fmtNum(summary.avg_acs, 1) : "—"}
                   </div>
                   <div className="kpi-sub">
@@ -577,8 +577,8 @@ export default function PerformanceIntelligencePage() {
                     </div>
                   )}
                   {summary.worst_match && (
-                    <div className="fm-panel" style={{ padding: "14px 16px", borderLeft: "2px solid var(--status-bad)" }}>
-                      <div className="mono" style={{ fontSize: "10px", color: "var(--status-bad)" }}>
+                    <div className="fm-panel" style={{ padding: "14px 16px", borderLeft: "2px solid var(--status-bad)", boxShadow: "var(--glow-red)" }}>
+                      <div className="mono" style={{ fontSize: "10px", color: "var(--status-bad)", textShadow: "var(--glow-text-red)" }}>
                         LOWEST MATCH PERFORMANCE
                       </div>
                       <div style={{ fontSize: "15px", fontWeight: 700, marginTop: "4px" }}>
@@ -617,7 +617,11 @@ export default function PerformanceIntelligencePage() {
                         <span className="mono" style={{ fontSize: "10.5px", letterSpacing: "0.08em", textTransform: "uppercase" }}>
                           K/D &amp; Rolling Form Progression
                         </span>
-                        <TrendingUp size={13} color="var(--game-primary)" />
+                        <TrendingUp
+                          size={13}
+                          color="var(--game-primary)"
+                          style={{ filter: "drop-shadow(0 0 6px rgba(255, 59, 78, 0.5))" }}
+                        />
                       </div>
                       <EChart option={kdProgressionOption} height={275} />
                     </div>
@@ -629,7 +633,11 @@ export default function PerformanceIntelligencePage() {
                         <span className="mono" style={{ fontSize: "10.5px", letterSpacing: "0.08em", textTransform: "uppercase" }}>
                           Win-Rate Progression (%)
                         </span>
-                        <Award size={13} color="#3DD68C" />
+                        <Award
+                          size={13}
+                          color="var(--status-good)"
+                          style={{ filter: "drop-shadow(0 0 6px rgba(46, 255, 159, 0.5))" }}
+                        />
                       </div>
                       <EChart option={winRateOption} height={275} />
                     </div>
@@ -641,7 +649,11 @@ export default function PerformanceIntelligencePage() {
                         <span className="mono" style={{ fontSize: "10.5px", letterSpacing: "0.08em", textTransform: "uppercase" }}>
                           Kills &amp; KDA Match Trajectory
                         </span>
-                        <Crosshair size={13} color="var(--game-hover)" />
+                        <Crosshair
+                          size={13}
+                          color="var(--game-hover)"
+                          style={{ filter: "drop-shadow(0 0 6px rgba(0, 245, 220, 0.5))" }}
+                        />
                       </div>
                       <EChart option={kdaKillsOption} height={275} />
                     </div>
@@ -653,7 +665,11 @@ export default function PerformanceIntelligencePage() {
                         <span className="mono" style={{ fontSize: "10.5px", letterSpacing: "0.08em", textTransform: "uppercase" }}>
                           Damage &amp; Headshot Percentage Trends
                         </span>
-                        <Activity size={13} color="#F5B041" />
+                        <Activity
+                          size={13}
+                          color="var(--status-warn)"
+                          style={{ filter: "drop-shadow(0 0 6px rgba(255, 184, 48, 0.5))" }}
+                        />
                       </div>
                       <EChart option={combatQualityOption} height={275} />
                     </div>
@@ -681,7 +697,11 @@ export default function PerformanceIntelligencePage() {
                         <span className="mono" style={{ fontSize: "10.5px", letterSpacing: "0.08em", textTransform: "uppercase" }}>
                           Damage vs K/D Correlation (Scatter Plot)
                         </span>
-                        <Crosshair size={13} color="var(--game-hover)" />
+                        <Crosshair
+                          size={13}
+                          color="var(--game-hover)"
+                          style={{ filter: "drop-shadow(0 0 6px rgba(0, 245, 220, 0.5))" }}
+                        />
                       </div>
                       <EChart option={scatterCorrelationOption} height={250} />
                     </div>

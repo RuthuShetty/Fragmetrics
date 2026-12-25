@@ -1146,12 +1146,12 @@ export default function PersonalAnalyticsPage() {
           <div data-testid="analytics-summary-cards" style={{ display: "grid", gap: "12px" }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "10px" }}>
               {/* 1. AVERAGE K/D */}
-              <div className="fm-panel" style={{ padding: "14px 16px", borderTop: "2px solid var(--game-primary)", display: "grid", gap: "6px" }}>
+              <div className="fm-panel" style={{ padding: "14px 16px", borderTop: "2px solid var(--game-primary)", boxShadow: "var(--glow-red)", display: "grid", gap: "6px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span className="kpi-label">AVERAGE K/D</span>
                   <span className="fm-tag">{ps.total_matches ?? 0} MATCHES</span>
                 </div>
-                <div className="kpi-value" style={{ color: "var(--status-good)", margin: "2px 0" }}>
+                <div className="kpi-value" style={{ color: "var(--status-good)", textShadow: "var(--glow-text-good)", margin: "2px 0" }}>
                   {ps.kd_zero_deaths
                     ? "No Deaths"
                     : ps.kd_ratio != null
@@ -1167,7 +1167,7 @@ export default function PersonalAnalyticsPage() {
               </div>
 
               {/* 2. BEST AGENT */}
-              <div className="fm-panel" style={{ padding: "14px 16px", borderTop: "2px solid var(--game-hover)", display: "grid", gap: "6px" }}>
+              <div className="fm-panel" style={{ padding: "14px 16px", borderTop: "2px solid var(--game-hover)", boxShadow: "var(--glow-teal)", display: "grid", gap: "6px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span className="kpi-label">BEST AGENT</span>
                   {bestAgentDetail && (
@@ -1219,7 +1219,7 @@ export default function PersonalAnalyticsPage() {
               </div>
 
               {/* 3. BEST MAP */}
-              <div className="fm-panel" style={{ padding: "14px 16px", borderTop: "2px solid var(--status-good)", display: "grid", gap: "6px" }}>
+              <div className="fm-panel" style={{ padding: "14px 16px", borderTop: "2px solid var(--status-good)", boxShadow: "var(--glow-good)", display: "grid", gap: "6px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span className="kpi-label">BEST MAP</span>
                   {bestMapDetail && (
@@ -1254,7 +1254,7 @@ export default function PersonalAnalyticsPage() {
             <div className="kpi-matrix">
               <div className="kpi-cell">
                 <div className="kpi-label">Matches &amp; Win Rate</div>
-                <div className="kpi-value" style={{ color: "var(--status-good)" }}>
+                <div className="kpi-value" style={{ color: "var(--status-good)", textShadow: "var(--glow-text-good)" }}>
                   {ps.win_rate != null ? `${ps.win_rate}%` : "N/A"}
                 </div>
                 <div className="kpi-sub">{ps.total_matches} matches ({ps.wins}W / {ps.losses}L)</div>
@@ -1270,7 +1270,7 @@ export default function PersonalAnalyticsPage() {
               </div>
               <div className="kpi-cell">
                 <div className="kpi-label">Average ACS</div>
-                <div className="kpi-value" style={{ color: "var(--game-hover)" }}>
+                <div className="kpi-value" style={{ color: "var(--game-hover)", textShadow: "var(--glow-text-teal)" }}>
                   {ps.avg_acs != null ? ps.avg_acs.toFixed(1) : "N/A"}
                 </div>
                 <div className="kpi-sub">
@@ -1290,8 +1290,8 @@ export default function PersonalAnalyticsPage() {
             {(ps.best_match || ps.worst_match) && (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "10px" }}>
                 {ps.best_match && (
-                  <div className="fm-panel" style={{ padding: "12px 14px", borderLeft: "2px solid var(--status-good)" }}>
-                    <div className="mono" style={{ fontSize: "10px", color: "var(--status-good)" }}>BEST MATCH</div>
+                  <div className="fm-panel" style={{ padding: "12px 14px", borderLeft: "2px solid var(--status-good)", boxShadow: "var(--glow-good)" }}>
+                    <div className="mono" style={{ fontSize: "10px", color: "var(--status-good)", textShadow: "var(--glow-text-good)" }}>BEST MATCH</div>
                     <div style={{ fontSize: "14px", fontWeight: 700, marginTop: "3px" }}>
                       {ps.best_match.map ?? "Unknown Map"} · {ps.best_match.agent ?? "Agent"} ({ps.best_match.kd ?? "—"} K/D)
                     </div>
@@ -1301,8 +1301,8 @@ export default function PersonalAnalyticsPage() {
                   </div>
                 )}
                 {ps.worst_match && (
-                  <div className="fm-panel" style={{ padding: "12px 14px", borderLeft: "2px solid var(--status-bad)" }}>
-                    <div className="mono" style={{ fontSize: "10px", color: "var(--status-bad)" }}>TOUGHEST MATCH</div>
+                  <div className="fm-panel" style={{ padding: "12px 14px", borderLeft: "2px solid var(--status-bad)", boxShadow: "var(--glow-red)" }}>
+                    <div className="mono" style={{ fontSize: "10px", color: "var(--status-bad)", textShadow: "var(--glow-text-red)" }}>TOUGHEST MATCH</div>
                     <div style={{ fontSize: "14px", fontWeight: 700, marginTop: "3px" }}>
                       {ps.worst_match.map ?? "Unknown Map"} · {ps.worst_match.agent ?? "Agent"} ({ps.worst_match.kd ?? "—"} K/D)
                     </div>
@@ -1346,7 +1346,7 @@ export default function PersonalAnalyticsPage() {
               (analytics.insights && analytics.insights.length > 0)) && (
               <section className="fm-panel" style={{ padding: "16px 18px", display: "grid", gap: "12px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                  <span className="mono" style={{ fontSize: "11px", color: "var(--game-primary)" }}>
+                  <span className="mono" style={{ fontSize: "11px", color: "var(--game-primary)", textShadow: "var(--glow-text-red)" }}>
                     STATISTICAL CONSISTENCY &amp; PERFORMANCE INTELLIGENCE SUMMARY
                   </span>
                   <Link to="/app/intelligence" className="mono" style={{ fontSize: "11px", color: "var(--game-hover)" }}>

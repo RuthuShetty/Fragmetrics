@@ -87,6 +87,7 @@
 
 .map-tile:hover {
   border-color: var(--game-accent);
+  box-shadow: var(--glow-red);
 }
 
 .recent-match-stack {

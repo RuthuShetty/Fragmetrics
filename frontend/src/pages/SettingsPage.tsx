@@ -672,7 +672,15 @@ export default function SettingsPage() {
             ) : health ? (
               <div style={{ display: "grid", gap: "10px", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                  <span className="fm-tag" style={{ color: "var(--status-good)", borderColor: "var(--status-good)" }}>
+                  <span
+                    className="fm-tag"
+                    style={{
+                      color: "var(--status-good)",
+                      borderColor: "var(--status-good)",
+                      boxShadow: "var(--glow-good)",
+                      textShadow: "var(--glow-text-good)",
+                    }}
+                  >
                     BACKEND: CONNECTED
                   </span>
                   <span className="fm-tag">
@@ -811,7 +819,17 @@ export default function SettingsPage() {
                     Status:{" "}
                     <strong
                       data-testid="twofa-status-label"
-                      style={{ color: stateColor }}
+                      style={{
+                        color: stateColor,
+                        textShadow:
+                          twoFaState === "ENABLED"
+                            ? "var(--glow-text-good)"
+                            : twoFaState === "VERIFICATION FAILED"
+                              ? "var(--glow-text-red)"
+                              : twoFaState === "PENDING VERIFICATION" || twoFaState === "SETUP REQUIRED"
+                                ? "var(--glow-text-warn)"
+                                : undefined,
+                      }}
                     >
                       {twoFaState}
                     </strong>

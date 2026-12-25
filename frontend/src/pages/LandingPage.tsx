@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useTheme } from "../theme/ThemeProvider";
+import { useAuth } from "../state/AuthContext";
 import { FragmetricsLogo, GameLogo } from "../components/GameEmblem";
 import { VantaBackdrop } from "../components/VantaBackdrop";
 import cloveHeroImg from "../assets/clove-hero.png";
@@ -42,6 +43,11 @@ function Reveal({ children, delay = 0 }: { children: ReactNode; delay?: number }
 }
 
 export default function LandingPage() {
+  const { session } = useAuth();
+
+  const authAwareTarget = (path: string) =>
+    session ? path : `/login?next=${encodeURIComponent(path)}`;
+
   const scrollToDiscover = () => {
     document.getElementById("what-is-fragmetrics")?.scrollIntoView({ behavior: "smooth" });
   };
@@ -125,7 +131,7 @@ export default function LandingPage() {
         </Reveal>
 
         <div className="three-col-grid">
-          <Link to="/app/personal-analytics" className="fm-panel fm-clickable-card" style={{ padding: "20px", display: "grid", gap: "8px" }}>
+          <Link to={authAwareTarget("/app/personal-analytics")} className="fm-panel fm-clickable-card" style={{ padding: "20px", display: "grid", gap: "8px" }}>
             <Activity size={18} color="var(--game-primary)" />
             <h3 className="display-font" style={{ fontSize: "16px", margin: "4px 0 0" }}>
               Personal Analytics
@@ -135,7 +141,7 @@ export default function LandingPage() {
               and explore interactive KPI &amp; agent telemetry.
             </p>
           </Link>
-          <Link to="/app/pipeline" className="fm-panel fm-clickable-card" style={{ padding: "20px", display: "grid", gap: "8px" }}>
+          <Link to={authAwareTarget("/app/pipeline")} className="fm-panel fm-clickable-card" style={{ padding: "20px", display: "grid", gap: "8px" }}>
             <Workflow size={18} color="var(--game-hover)" />
             <h3 className="display-font" style={{ fontSize: "16px", margin: "4px 0 0" }}>
               Data Engineering Pipeline
@@ -145,7 +151,7 @@ export default function LandingPage() {
               schema standardisation, and real file exports.
             </p>
           </Link>
-          <Link to="/app/intelligence" className="fm-panel fm-clickable-card" style={{ padding: "20px", display: "grid", gap: "8px" }}>
+          <Link to={authAwareTarget("/app/intelligence")} className="fm-panel fm-clickable-card" style={{ padding: "20px", display: "grid", gap: "8px" }}>
             <TrendingUp size={18} color="var(--status-good)" />
             <h3 className="display-font" style={{ fontSize: "16px", margin: "4px 0 0" }}>
               Performance Intelligence
@@ -209,11 +215,11 @@ export default function LandingPage() {
                 Masters, and Champions winners from 2022 through 2026.
               </p>
               <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                <Link to="/app/regions" className="fm-btn fm-btn-primary">
+                <Link to={authAwareTarget("/app/regions")} className="fm-btn fm-btn-primary">
                   <Globe2 size={15} />
                   Open VCT Regions
                 </Link>
-                <Link to="/app/championships" className="fm-btn">
+                <Link to={authAwareTarget("/app/championships")} className="fm-btn">
                   <Award size={15} />
                   Championship History
                 </Link>
@@ -268,11 +274,11 @@ export default function LandingPage() {
             PLATFORM
           </div>
           <div style={{ display: "grid", gap: "6px" }}>
-            <Link to="/app/personal-analytics">Personal Analytics</Link>
-            <Link to="/app/pipeline">Data Engineering Pipeline</Link>
-            <Link to="/app/intelligence">Performance Intelligence</Link>
-            <Link to="/app/regions">VCT Regions</Link>
-            <Link to="/app/championships">Championship History</Link>
+            <Link to={authAwareTarget("/app/personal-analytics")}>Personal Analytics</Link>
+            <Link to={authAwareTarget("/app/pipeline")}>Data Engineering Pipeline</Link>
+            <Link to={authAwareTarget("/app/intelligence")}>Performance Intelligence</Link>
+            <Link to={authAwareTarget("/app/regions")}>VCT Regions</Link>
+            <Link to={authAwareTarget("/app/championships")}>Championship History</Link>
             <Link to="/login">Log In / Guest</Link>
           </div>
         </div>

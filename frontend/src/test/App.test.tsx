@@ -50,6 +50,14 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
     expect(exploreLink.getAttribute("href")).toBe("/login?next=%2Fapp%2Fpersonal-analytics");
     expect(discoverBtn).toBeInTheDocument();
 
+    // VCT Ecosystem CTA buttons must route unauthenticated users to /login with preserved next destination
+    const openVctRegionsLink = screen.getByRole("link", { name: /Open VCT Regions/i });
+    const champHistoryBtnLink = screen
+      .getAllByRole("link", { name: /Championship History/i })
+      .find((el) => el.classList.contains("fm-btn"));
+    expect(openVctRegionsLink.getAttribute("href")).toBe("/login?next=%2Fapp%2Fregions");
+    expect(champHistoryBtnLink?.getAttribute("href")).toBe("/login?next=%2Fapp%2Fchampionships");
+
     expect(screen.getAllByAltText("FRAGMETRICS Kuro logo").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/DEDICATED PLATFORM/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/STRICT VALORANT ROLES/i)).not.toBeInTheDocument();
@@ -96,7 +104,41 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
   });
 
   it("blocks direct access to protected /app routes when unauthenticated and preserves intended destination", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    for (const protectedPath of ["/app/pipeline", "/app/regions", "/app/championships"]) {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            smtp_configured: true,
+            app_env: "production",
+            dev_verification_available: false,
+            session_expired: false,
+            email_delivery_notice: "SMTP configured.",
+            session: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+      window.history.pushState({}, "", protectedPath);
+      const { unmount } = render(
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      );
+
+      await waitFor(() => {
+        expect(window.location.pathname).toBe("/login");
+        expect(window.location.search).toBe(`?next=${encodeURIComponent(protectedPath)}`);
+        expect(screen.getByText(/Sign In, Create Account or Continue as Guest/i)).toBeInTheDocument();
+      });
+      unmount();
+      fetchSpy.mockRestore();
+    }
+    window.history.pushState({}, "", "/");
+  });
+
+  it("allows authenticated users to navigate directly to VCT Regions and Championship History from landing page", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
           smtp_configured: true,
@@ -104,13 +146,19 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
           dev_verification_available: false,
           session_expired: false,
           email_delivery_notice: "SMTP configured.",
-          session: null,
+          session: {
+            mode: "authenticated",
+            email: "agent@fragmetrics.gg",
+            display_name: "agent",
+            is_guest: false,
+            two_factor_enabled: false,
+          },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       )
     );
 
-    window.history.pushState({}, "", "/app/pipeline");
+    window.history.pushState({}, "", "/");
     render(
       <ThemeProvider>
         <App />
@@ -118,10 +166,13 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
     );
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/login");
-      expect(window.location.search).toBe("?next=%2Fapp%2Fpipeline");
-      expect(screen.getByText(/Sign In, Create Account or Continue as Guest/i)).toBeInTheDocument();
+      const openVctRegionsLink = screen.getByRole("link", { name: /Open VCT Regions/i });
+      const champHistoryBtnLink = screen
+        .getAllByRole("link", { name: /Championship History/i })
+        .find((el) => el.classList.contains("fm-btn"));
+      expect(openVctRegionsLink.getAttribute("href")).toBe("/app/regions");
+      expect(champHistoryBtnLink?.getAttribute("href")).toBe("/app/championships");
     });
-    window.history.pushState({}, "", "/");
+    fetchSpy.mockRestore();
   });
 });

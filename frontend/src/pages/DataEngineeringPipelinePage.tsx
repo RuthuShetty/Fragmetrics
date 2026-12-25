@@ -88,9 +88,33 @@ export default function DataEngineeringPipelinePage() {
   };
 
   const stageIcon = (status: EtlStageRecord["status"]) => {
-    if (status === "completed") return <CheckCircle2 size={14} color="var(--status-good)" />;
-    if (status === "failed") return <XCircle size={14} color="var(--status-bad)" />;
-    if (status === "running") return <RefreshCw size={14} color="var(--game-hover)" />;
+    if (status === "completed") {
+      return (
+        <CheckCircle2
+          size={14}
+          color="var(--status-good)"
+          style={{ filter: "drop-shadow(0 0 5px rgba(46, 255, 159, 0.55))" }}
+        />
+      );
+    }
+    if (status === "failed") {
+      return (
+        <XCircle
+          size={14}
+          color="var(--status-bad)"
+          style={{ filter: "drop-shadow(0 0 5px rgba(255, 59, 78, 0.55))" }}
+        />
+      );
+    }
+    if (status === "running") {
+      return (
+        <RefreshCw
+          size={14}
+          color="var(--game-hover)"
+          style={{ filter: "drop-shadow(0 0 5px rgba(0, 245, 220, 0.55))" }}
+        />
+      );
+    }
     return <Clock size={14} color="var(--text-muted)" />;
   };
 
@@ -107,7 +131,7 @@ export default function DataEngineeringPipelinePage() {
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <GameLogo gameId="valorant" size={36} />
           <div>
-            <div className="mono" style={{ fontSize: "11px", color: "var(--game-primary)" }}>
+            <div className="mono" style={{ fontSize: "11px", color: "var(--game-primary)", textShadow: "var(--glow-text-red)" }}>
               DATA ENGINEERING PIPELINE // EXTRACT · TRANSFORM · LOAD
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -223,7 +247,14 @@ export default function DataEngineeringPipelinePage() {
               {selectedStage && (
                 <div className="fm-panel-elevated" style={{ padding: "12px 14px", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
                   <div>
-                    <div className="mono" style={{ fontSize: "10.5px", color: "var(--game-hover)" }}>
+                    <div
+                      className="mono"
+                      style={{
+                        fontSize: "10.5px",
+                        color: "var(--game-hover)",
+                        textShadow: "var(--glow-text-teal)",
+                      }}
+                    >
                       STAGE INSPECTOR // {selectedStage.label} ({selectedStage.status.toUpperCase()})
                     </div>
                     <div style={{ fontSize: "13px", marginTop: "3px" }}>{selectedStage.detail}</div>
@@ -248,7 +279,7 @@ export default function DataEngineeringPipelinePage() {
               </div>
               <div className="kpi-cell">
                 <div className="kpi-label">Rows Processed / Rejected / Loaded</div>
-                <div className="kpi-value" style={{ fontSize: "20px", color: "var(--status-good)" }}>
+                <div className="kpi-value" style={{ fontSize: "20px", color: "var(--status-good)", textShadow: "var(--glow-text-good)" }}>
                   {session.etl_run?.rows_processed ?? session.row_count} / {session.etl_run?.rows_rejected ?? 0} / {session.etl_run?.rows_loaded ?? 0}
                 </div>
                 <div className="kpi-sub">

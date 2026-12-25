@@ -105,12 +105,12 @@ export default function VctRegionExplorerPage() {
                 region_short: id.toUpperCase(),
                 accent_color:
                   id === "americas"
-                    ? "#FF6B1A"
+                    ? "#FF8A2B"
                     : id === "cn"
                       ? "#E13B45"
                       : id === "emea"
-                        ? "#B7E62E"
-                        : "#22D3C0",
+                        ? "#BAFF38"
+                        : "#00F5DC",
                 teams: [],
               }))
           ).map((reg) => {
@@ -199,7 +199,14 @@ export default function VctRegionExplorerPage() {
                   style={{ width: 28, height: 28, objectFit: "contain", borderRadius: "4px", background: "#000" }}
                 />
                 <div>
-                  <div className="mono" style={{ fontSize: "10.5px", color: activeRegion.accent_color }}>
+                  <div
+                    className="mono"
+                    style={{
+                      fontSize: "10.5px",
+                      color: activeRegion.accent_color,
+                      textShadow: `0 0 10px ${activeRegion.accent_color}55`,
+                    }}
+                  >
                     ACTIVE TERRITORY // {activeRegion.region_name}
                   </div>
                   <h2 className="display-font" style={{ margin: 0, fontSize: "18px" }}>
@@ -207,7 +214,7 @@ export default function VctRegionExplorerPage() {
                   </h2>
                 </div>
               </div>
-              <span className="fm-tag">
+              <span className="fm-tag" style={{ boxShadow: "var(--glow-good)" }}>
                 <ShieldCheck size={12} color="var(--status-good)" /> Verified{" "}
                 {activeRegion.teams[0]?.last_verified ?? "2026-12-09"}
               </span>

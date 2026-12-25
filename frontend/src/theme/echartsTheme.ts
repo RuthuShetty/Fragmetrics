@@ -30,10 +30,13 @@ export interface ChartPalette {
 
 const LEGACY_TO_LUMINOUS_DARK: Record<string, string> = {
   "#e13b45": "#FF3B4E",
-  "#22d3c0": "#00F0D4",
-  "#3dd68c": "#34F599",
-  "#f5b041": "#FFBE3B",
-  "#4c8dff": "#38BDF8",
+  "#22d3c0": "#00F5DC",
+  "#3dd68c": "#2EFF9F",
+  "#f5b041": "#FFC23C",
+  "#e09a3e": "#FFB830",
+  "#4c8dff": "#4DA8FF",
+  "#9b82ff": "#AE94FF",
+  "#9be02e": "#A8FF35",
   "#9ba3b4": "#CBD5E1",
 };
 
@@ -84,10 +87,10 @@ export function getChartPalette(
   const luminous = isDark
     ? {
         crimson: "#FF3B4E",
-        teal: "#00F0D4",
-        cyan: "#38BDF8",
-        green: "#34F599",
-        amber: "#FFBE3B",
+        teal: "#00F5DC",
+        cyan: "#38D9FF",
+        green: "#2EFF9F",
+        amber: "#FFC23C",
         silver: "#CBD5E1",
       }
     : {
@@ -133,7 +136,7 @@ export function baseChartOption(palette: ChartPalette): Partial<EChartsOption> {
     tooltip: {
       trigger: "axis",
       backgroundColor: palette.surface,
-      borderColor: colorWithAlpha(palette.luminous.crimson, 0.42),
+      borderColor: colorWithAlpha(palette.luminous.teal, 0.42),
       borderWidth: 1,
       textStyle: {
         color: palette.text,
@@ -152,7 +155,7 @@ export function baseChartOption(palette: ChartPalette): Partial<EChartsOption> {
 }
 
 function upgradeColor(color: unknown, isDark: boolean, fallbackIdx: number): string {
-  const defaultsDark = ["#FF3B4E", "#00F0D4", "#34F599", "#FFBE3B", "#38BDF8"];
+  const defaultsDark = ["#FF3B4E", "#00F5DC", "#2EFF9F", "#FFC23C", "#38D9FF"];
   const defaultsLight = ["#D12030", "#0B8F82", "#0E9F5E", "#D97706", "#0284C7"];
   if (typeof color === "string" && color.startsWith("#")) {
     const mapped = isDark ? LEGACY_TO_LUMINOUS_DARK[color.toLowerCase()] : undefined;
@@ -202,8 +205,8 @@ export function applyLuminousChartTheme(
           ...existingLine,
           color: col,
           width: upgradedWidth,
-          shadowBlur: isDark ? 12 : 4,
-          shadowColor: colorWithAlpha(col, isDark ? 0.54 : 0.22),
+          shadowBlur: isDark ? 14 : 4,
+          shadowColor: colorWithAlpha(col, isDark ? 0.58 : 0.24),
           shadowOffsetX: 0,
           shadowOffsetY: 0,
         },
@@ -212,8 +215,8 @@ export function applyLuminousChartTheme(
           color: col,
           borderColor: isDark ? "#0D1016" : "#FFFFFF",
           borderWidth: 1.5,
-          shadowBlur: isDark ? 10 : 3,
-          shadowColor: colorWithAlpha(col, isDark ? 0.68 : 0.28),
+          shadowBlur: isDark ? 11 : 3,
+          shadowColor: colorWithAlpha(col, isDark ? 0.72 : 0.28),
         },
         ...(wantsArea
           ? {
@@ -230,16 +233,16 @@ export function applyLuminousChartTheme(
           ...(ser.emphasis ?? {}),
           lineStyle: {
             width: Math.min(4.2, upgradedWidth + 0.8),
-            shadowBlur: isDark ? 18 : 6,
-            shadowColor: colorWithAlpha(col, isDark ? 0.85 : 0.4),
+            shadowBlur: isDark ? 20 : 6,
+            shadowColor: colorWithAlpha(col, isDark ? 0.88 : 0.4),
             ...(ser.emphasis?.lineStyle ?? {}),
           },
           itemStyle: {
             color: col,
             borderColor: "#FFFFFF",
             borderWidth: 2,
-            shadowBlur: isDark ? 20 : 8,
-            shadowColor: colorWithAlpha(col, 0.92),
+            shadowBlur: isDark ? 22 : 8,
+            shadowColor: colorWithAlpha(col, 0.94),
             ...(ser.emphasis?.itemStyle ?? {}),
           },
         },
@@ -253,11 +256,11 @@ export function applyLuminousChartTheme(
         itemStyle: {
           ...existingItem,
           color: col,
-          opacity: existingItem.opacity ?? 0.9,
-          borderColor: isDark ? "rgba(255, 255, 255, 0.26)" : "rgba(15, 23, 42, 0.2)",
+          opacity: existingItem.opacity ?? 0.92,
+          borderColor: isDark ? "rgba(255, 255, 255, 0.28)" : "rgba(15, 23, 42, 0.2)",
           borderWidth: 1,
-          shadowBlur: isDark ? 10 : 3,
-          shadowColor: colorWithAlpha(col, isDark ? 0.62 : 0.25),
+          shadowBlur: isDark ? 12 : 3,
+          shadowColor: colorWithAlpha(col, isDark ? 0.68 : 0.25),
         },
         emphasis: {
           scale: 1.55,
@@ -267,8 +270,8 @@ export function applyLuminousChartTheme(
             color: col,
             borderColor: "#FFFFFF",
             borderWidth: 1.8,
-            shadowBlur: isDark ? 22 : 8,
-            shadowColor: colorWithAlpha(col, 0.95),
+            shadowBlur: isDark ? 24 : 8,
+            shadowColor: colorWithAlpha(col, 0.96),
             ...(ser.emphasis?.itemStyle ?? {}),
           },
         },
@@ -280,17 +283,17 @@ export function applyLuminousChartTheme(
 
   const baseTooltip =
     option.tooltip && !Array.isArray(option.tooltip) ? option.tooltip : {};
-  const pointerColor = isDark ? "rgba(0, 240, 212, 0.55)" : "rgba(11, 143, 130, 0.45)";
+  const pointerColor = isDark ? "rgba(0, 245, 220, 0.6)" : "rgba(11, 143, 130, 0.45)";
 
   return {
     ...option,
     tooltip: {
       ...baseTooltip,
       backgroundColor: isDark ? "rgba(14, 17, 24, 0.96)" : "rgba(255, 255, 255, 0.97)",
-      borderColor: isDark ? "rgba(0, 240, 212, 0.34)" : "rgba(15, 23, 42, 0.18)",
+      borderColor: isDark ? "rgba(0, 245, 220, 0.36)" : "rgba(15, 23, 42, 0.18)",
       borderWidth: 1,
       extraCssText: isDark
-        ? "box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), 0 0 14px rgba(0, 240, 212, 0.14); backdrop-filter: blur(8px); border-radius: 6px;"
+        ? "box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), 0 0 16px rgba(0, 245, 220, 0.18); backdrop-filter: blur(8px); border-radius: 6px;"
         : "box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12); border-radius: 6px;",
       axisPointer: {
         type: baseTooltip.trigger === "item" ? "cross" : "line",
@@ -405,12 +408,12 @@ export function responsiveTimeAxisConfig(labels: string[], palette: ChartPalette
             endValue: count - 1,
             borderColor: palette.border,
             backgroundColor: "rgba(255,255,255,0.03)",
-            fillerColor: colorWithAlpha(palette.luminous.crimson, 0.22),
+            fillerColor: colorWithAlpha(palette.luminous.teal, 0.18),
             handleStyle: {
-              color: palette.luminous.crimson,
-              borderColor: palette.luminous.teal,
-              shadowBlur: 6,
-              shadowColor: colorWithAlpha(palette.luminous.crimson, 0.55),
+              color: palette.luminous.teal,
+              borderColor: palette.luminous.cyan,
+              shadowBlur: 8,
+              shadowColor: colorWithAlpha(palette.luminous.teal, 0.6),
             },
             dataBackground: {
               lineStyle: { color: colorWithAlpha(palette.luminous.teal, 0.45), width: 1 },

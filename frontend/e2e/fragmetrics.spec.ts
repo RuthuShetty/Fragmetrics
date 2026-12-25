@@ -153,8 +153,25 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     // Direct unauthenticated access to protected routes is blocked & preserves intended URL
     await page.goto("/app/pipeline");
     await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fpipeline/);
+    await page.goto("/app/regions");
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fregions/);
+    await page.goto("/app/championships");
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fchampionships/);
 
-    // Return to landing and click EXPLORE ANALYTICS -> redirects to /login with preserved destination
+    // Clicking Open VCT Regions & Championship History while unauthenticated routes to /login with next destination
+    await page.goto("/");
+    await page.getByRole("link", { name: /Open VCT Regions/i }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fregions/);
+
+    await page.goto("/");
+    await page.locator("#pro-showcase").getByRole("link", { name: /Championship History/i }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fchampionships/);
+    await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
+    await expect(page).toHaveURL(/\/app\/championships/);
+    await expect(page.getByTestId("header-context-label")).toHaveText("VALORANT // CHAMPIONSHIP HISTORY");
+
+    // Verify EXPLORE ANALYTICS preserves /app/personal-analytics destination cleanly (clear guest cookie first)
+    await page.context().clearCookies();
     await page.goto("/");
     await page.getByRole("link", { name: /EXPLORE ANALYTICS/i }).click();
     await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fpersonal-analytics/);
@@ -522,7 +539,10 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
 
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto("/login");
+      await page.goto("/");
+      // Registered-user redirect test via Open VCT Regions -> /login?next=%2Fapp%2Fregions -> /app/regions
+      await page.getByRole("link", { name: /Open VCT Regions/i }).click();
+      await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fregions/);
 
       // Password visibility toggle on Create Account form (both password & confirm password)
       await page.getByRole("button", { name: /CREATE ACCOUNT/i }).click();
@@ -533,8 +553,9 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
       await expect(signupPwd).toHaveAttribute("type", "password");
       await expect(signupConfirm).toHaveAttribute("type", "password");
       await page.getByRole("button", { name: "Show password" }).first().click();
-      await page.getByRole("button", { name: "Show password" }).first().click();
       await expect(signupPwd).toHaveAttribute("type", "text");
+      await expect(signupConfirm).toHaveAttribute("type", "password");
+      await page.getByRole("button", { name: "Show password" }).first().click();
       await expect(signupConfirm).toHaveAttribute("type", "text");
       expect(await signupPwd.inputValue()).toBe("TestPass123");
       await page.getByRole("button", { name: "Hide password" }).first().click();
@@ -553,14 +574,20 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
       await page.locator('button[type="submit"]').click();
       await expect(page.getByRole("alert")).toContainText(/Invalid email or password/i);
 
-      // Sign in via real UI with valid credentials -> zero tokens stored in localStorage
+      // Sign in via real UI with valid credentials -> redirects to originally requested /app/regions & zero tokens in localStorage
       await loginPwdInput.fill(testPwd);
       await page.locator('button[type="submit"]').click();
-      await expect(page).toHaveURL(/\/app\/personal-analytics/, { timeout: 15000 });
+      await expect(page).toHaveURL(/\/app\/regions/, { timeout: 15000 });
+      await expect(page.getByTestId("header-context-label")).toHaveText("VALORANT // VCT REGIONS");
       expect(await page.evaluate(() => localStorage.getItem("fragmetrics_auth_token"))).toBeNull();
 
+      // Browser refresh on VCT Regions preserves authenticated session
+      await page.reload();
+      await expect(page).toHaveURL(/\/app\/regions/, { timeout: 10000 });
+      await expect(page.getByRole("link", { name: new RegExp(testEmail.split("@")[0], "i") })).toBeVisible();
+
       // Navigate across all major routes & reload -> remains authenticated seamlessly
-      for (const routeLabel of ["Data Engineering Pipeline", "Performance Intelligence", "VCT Regions", "Championship History", "Settings"]) {
+      for (const routeLabel of ["Personal Analytics", "Data Engineering Pipeline", "Performance Intelligence", "Championship History", "Settings"]) {
         await page.getByRole("link", { name: routeLabel, exact: true }).click();
         await expect(page.getByRole("link", { name: new RegExp(testEmail.split("@")[0], "i") })).toBeVisible();
       }

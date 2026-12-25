@@ -21,23 +21,36 @@
   --text-secondary: #a0a8b3;
   --text-muted: #6e7784;
 
-  --status-good: #3dd68c;
-  --status-warn: #e09a3e;
+  --status-good: #2eff9f;
+  --status-warn: #ffb830;
   --status-bad: #e54856;
+
+  /* Luminous glow tokens across all accent colors */
+  --glow-red: 0 0 14px rgba(255, 59, 78, 0.28);
+  --glow-teal: 0 0 14px rgba(0, 245, 220, 0.24);
+  --glow-teal-strong: 0 0 20px rgba(0, 245, 220, 0.36);
+  --glow-good: 0 0 14px rgba(46, 255, 159, 0.24);
+  --glow-warn: 0 0 14px rgba(255, 184, 48, 0.24);
+  --glow-cyan: 0 0 14px rgba(56, 217, 255, 0.24);
+  --glow-text-red: 0 0 10px rgba(255, 59, 78, 0.44);
+  --glow-text-teal: 0 0 10px rgba(0, 245, 220, 0.38);
+  --glow-text-good: 0 0 10px rgba(46, 255, 159, 0.38);
+  --glow-text-warn: 0 0 10px rgba(255, 184, 48, 0.38);
 
   /* Dynamic game accent & complementary hover tokens (restrained — black stays dominant) */
   --game-primary: #e13b45;
   --game-accent: #e13b45;
   --game-accent-soft: rgba(225, 59, 69, 0.14);
   --game-secondary: #a8242c;
-  --game-hover: #22d3c0;
-  --game-hover-soft: rgba(34, 211, 192, 0.12);
+  --game-hover: #00f5dc;
+  --game-hover-soft: rgba(0, 245, 220, 0.14);
   --game-highlight: #ff5a64;
   --game-ambient: rgba(225, 59, 69, 0.055);
 
   /* User-selected interactive accent & primary crimson action defaults */
   --user-accent: #e13b45;
   --user-accent-soft: rgba(225, 59, 69, 0.14);
+  --user-accent-glow: 0 0 14px rgba(255, 59, 78, 0.34);
 
   --radius-xs: 3px;
   --radius-sm: 4px;
@@ -64,6 +77,17 @@
   --status-good: #0e8a52;
   --status-warn: #a8680b;
   --status-bad: #c92a38;
+
+  --glow-red: 0 0 10px rgba(209, 32, 48, 0.18);
+  --glow-teal: 0 0 10px rgba(13, 133, 121, 0.18);
+  --glow-teal-strong: 0 0 14px rgba(13, 133, 121, 0.28);
+  --glow-good: 0 0 10px rgba(14, 138, 82, 0.18);
+  --glow-warn: 0 0 10px rgba(168, 104, 11, 0.18);
+  --glow-cyan: 0 0 10px rgba(2, 132, 199, 0.18);
+  --glow-text-red: none;
+  --glow-text-teal: none;
+  --glow-text-good: none;
+  --glow-text-warn: none;
 }
 
 *,
@@ -113,6 +137,13 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--game-hover);
   outline-offset: 2px;
+  box-shadow: var(--glow-teal);
+}
+
+button:focus-visible,
+.fm-btn:focus-visible,
+[role="button"]:focus-visible {
+  box-shadow: none;
 }
 
 .mono {
@@ -149,7 +180,12 @@ textarea {
 
 .fm-clickable-card:hover {
   border-color: var(--game-hover) !important;
+  box-shadow: var(--glow-teal);
   transform: translateY(-2px);
+}
+
+button.fm-clickable-card:hover {
+  box-shadow: none;
 }
 
 /* Phase 3: Distinct Default / Hover (complementary) / Selected / Active / Focus / Disabled / Loading */
@@ -172,6 +208,7 @@ textarea {
 .fm-btn:hover:not(:disabled):not(.is-loading) {
   border-color: var(--game-hover);
   background: var(--game-hover-soft);
+  box-shadow: none;
   color: var(--text-primary);
 }
 
@@ -245,6 +282,7 @@ textarea {
 .fm-btn-game:hover:not(:disabled):not(.is-loading) {
   border-color: var(--game-hover);
   background: var(--game-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--game-primary);
 }
 
 .fm-tag {
@@ -265,6 +303,8 @@ textarea {
 .fm-tag-game {
   border-color: var(--game-primary);
   background: var(--game-accent-soft);
+  box-shadow: var(--glow-red);
+  text-shadow: var(--glow-text-red);
   color: var(--text-primary);
 }
 
@@ -283,12 +323,35 @@ textarea {
 .fm-input:hover:not(:disabled),
 .fm-select:hover:not(:disabled) {
   border-color: var(--game-hover);
+  box-shadow: var(--glow-teal);
 }
 
 .fm-input:focus,
 .fm-select:focus {
   border-color: var(--user-accent);
+  box-shadow: var(--user-accent-glow);
   outline: none;
+}
+
+/* Luminous highlight helpers */
+.fm-glow-red {
+  color: var(--game-primary);
+  text-shadow: var(--glow-text-red);
+}
+
+.fm-glow-teal {
+  color: var(--game-hover);
+  text-shadow: var(--glow-text-teal);
+}
+
+.fm-glow-good {
+  color: var(--status-good);
+  text-shadow: var(--glow-text-good);
+}
+
+.fm-glow-warn {
+  color: var(--status-warn);
+  text-shadow: var(--glow-text-warn);
 }
 
 /* Scrollbar refinement */

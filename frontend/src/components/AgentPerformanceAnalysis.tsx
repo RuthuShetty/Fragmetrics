@@ -397,12 +397,20 @@ export function AgentPerformanceAnalysis({
       {/* Section Heading */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Layers size={16} color="var(--game-primary)" />
+          <Layers size={16} color="var(--game-primary)" style={{ filter: "drop-shadow(0 0 6px rgba(255, 59, 78, 0.5))" }} />
           <h2 className="display-font" style={{ margin: 0, fontSize: "17px", letterSpacing: "0.04em" }}>
             AGENT PERFORMANCE ANALYSIS
           </h2>
           {hasAgentData && (
-            <span className="fm-tag" style={{ color: "var(--status-good)", borderColor: "var(--status-good)" }}>
+            <span
+              className="fm-tag"
+              style={{
+                color: "var(--status-good)",
+                borderColor: "var(--status-good)",
+                boxShadow: "var(--glow-good)",
+                textShadow: "var(--glow-text-good)",
+              }}
+            >
               {agents.length} VERIFIED AGENT{agents.length === 1 ? "" : "S"}
             </span>
           )}
@@ -463,10 +471,10 @@ export function AgentPerformanceAnalysis({
           {/* Agent Summary Highlights Grid */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "10px" }}>
             {mostPlayed && (
-              <div className="fm-panel-elevated" style={{ padding: "12px 14px", borderTop: "2px solid var(--game-primary)", display: "flex", alignItems: "center", gap: "12px" }}>
+              <div className="fm-panel-elevated" style={{ padding: "12px 14px", borderTop: "2px solid var(--game-primary)", boxShadow: "var(--glow-red)", display: "flex", alignItems: "center", gap: "12px" }}>
                 <AgentAvatar name={mostPlayed.agent} imageUrl={mostPlayed.image_url} size={46} />
                 <div style={{ minWidth: 0 }}>
-                  <div className="mono" style={{ fontSize: "10px", color: "var(--game-primary)" }}>MOST PLAYED AGENT</div>
+                  <div className="mono" style={{ fontSize: "10px", color: "var(--game-primary)", textShadow: "var(--glow-text-red)" }}>MOST PLAYED AGENT</div>
                   <div className="display-font" style={{ fontSize: "17px", fontWeight: 700 }}>{mostPlayed.agent}</div>
                   <div className="mono" style={{ fontSize: "11px", color: "var(--text-secondary)" }}>
                     {mostPlayed.matches} matches ({mostPlayed.usage_pct}% share) ·{" "}
@@ -480,10 +488,10 @@ export function AgentPerformanceAnalysis({
             )}
 
             {bestAgent && (
-              <div className="fm-panel-elevated" style={{ padding: "12px 14px", borderTop: "2px solid var(--status-good)", display: "flex", alignItems: "center", gap: "12px" }}>
+              <div className="fm-panel-elevated" style={{ padding: "12px 14px", borderTop: "2px solid var(--status-good)", boxShadow: "var(--glow-good)", display: "flex", alignItems: "center", gap: "12px" }}>
                 <AgentAvatar name={bestAgent.agent} imageUrl={bestAgent.image_url} size={46} />
                 <div style={{ minWidth: 0 }}>
-                  <div className="mono" style={{ fontSize: "10px", color: "var(--status-good)" }}>HIGHEST PERFORMING AGENT</div>
+                  <div className="mono" style={{ fontSize: "10px", color: "var(--status-good)", textShadow: "var(--glow-text-good)" }}>HIGHEST PERFORMING AGENT</div>
                   <div className="display-font" style={{ fontSize: "17px", fontWeight: 700 }}>{bestAgent.agent}</div>
                   <div className="mono" style={{ fontSize: "11px", color: "var(--text-secondary)" }}>
                     K/D {fmtVal(bestAgent.avg_kd)} · WR {bestAgent.win_rate !== null ? `${bestAgent.win_rate}%` : "—"}
@@ -493,8 +501,8 @@ export function AgentPerformanceAnalysis({
               </div>
             )}
 
-            <div className="fm-panel-elevated" style={{ padding: "12px 14px", borderTop: "2px solid var(--game-hover)", display: "grid", gap: "4px", alignContent: "center" }}>
-              <div className="mono" style={{ fontSize: "10px", color: "var(--game-hover)" }}>MOST CONSISTENT AGENT</div>
+            <div className="fm-panel-elevated" style={{ padding: "12px 14px", borderTop: "2px solid var(--game-hover)", boxShadow: "var(--glow-teal)", display: "grid", gap: "4px", alignContent: "center" }}>
+              <div className="mono" style={{ fontSize: "10px", color: "var(--game-hover)", textShadow: "var(--glow-text-teal)" }}>MOST CONSISTENT AGENT</div>
               {steadiestAgent ? (
                 <>
                   <div className="display-font" style={{ fontSize: "17px", fontWeight: 700 }}>{steadiestAgent.agent}</div>
@@ -544,7 +552,15 @@ export function AgentPerformanceAnalysis({
                 <div style={{ flex: "1 1 260px", minWidth: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(105px, 1fr))", gap: "8px" }}>
                   <div>
                     <div className="mono" style={{ fontSize: "9.5px", color: "var(--text-muted)" }}>WIN RATE</div>
-                    <div className="mono" style={{ fontSize: "14px", fontWeight: 700, color: selectedAgent.win_rate !== null && selectedAgent.win_rate >= 50 ? "var(--status-good)" : undefined }}>
+                    <div
+                      className="mono"
+                      style={{
+                        fontSize: "14px",
+                        fontWeight: 700,
+                        color: selectedAgent.win_rate !== null && selectedAgent.win_rate >= 50 ? "var(--status-good)" : undefined,
+                        textShadow: selectedAgent.win_rate !== null && selectedAgent.win_rate >= 50 ? "var(--glow-text-good)" : undefined,
+                      }}
+                    >
                       {selectedAgent.win_rate !== null ? `${selectedAgent.win_rate}%` : "N/A"}
                     </div>
                   </div>
