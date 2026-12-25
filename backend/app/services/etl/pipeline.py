@@ -253,6 +253,10 @@ def execute_etl_pipeline(
     record.clean_df = clean_df
     record.cleaning_summary = clean_summary
     record.cleaning_applied = True
+    record.cleaning_options = {
+        "drop_duplicates": bool(drop_duplicates),
+        "coerce_negatives_to_nan": bool(coerce_negatives_to_nan),
+    }
     record.standardised = True
     record.processing_status = "standardised"
     sc1 = _now_iso()

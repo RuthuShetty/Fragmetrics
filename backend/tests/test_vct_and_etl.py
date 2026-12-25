@@ -234,6 +234,7 @@ def test_neon_postgres_url_normalisation_pooler_flags_and_idempotent_migrations(
         assert "002_init_auth_2fa" in mig["versions"]
         assert "003_security_rate_limits" in mig["versions"]
         assert "004_pending_signup_password" in mig["versions"]
+        assert "005_dataset_snapshot_and_expiry" in mig["versions"]
         _, kwargs = mock_connect.call_args
         assert kwargs.get("prepare_threshold") is None
         assert kwargs.get("connect_timeout") == 10

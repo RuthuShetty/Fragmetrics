@@ -379,5 +379,133 @@ def test_5_expired_session_returns_401_session_expired_and_allows_refresh(tmp_pa
         assert r_ok.json()["is_guest"] is False
 
 
+def test_6_dataset_survives_serverless_restart_no_pickle_and_guest_expires(tmp_path: Path) -> None:
+    import app.core.store as store_mod
+    from datetime import datetime, timedelta, timezone
+    from unittest.mock import MagicMock
+
+    # 1. Pickle cache must be completely removed from core/store.py
+    assert not hasattr(store_mod, "pickle")
+
+    cfg = _dev_settings(tmp_path)
+    pg_cfg = Settings(
+        _env_file=None,
+        app_env="development",
+        auth_secret_key="test-sec-key-for-suite",
+        auth_db_path=str(tmp_path / "srv_auth.db"),
+        database_url="postgresql://user:pass@localhost:5432/fragmetrics",
+        smtp_host="",
+        smtp_from_email="",
+    )
+    test_auth = AuthStore(db_path=tmp_path / "srv_auth.db")
+    reg = test_auth.register("cloud@example.com", "Valorant123", "Valorant123", settings=cfg)
+    tok_user = test_auth.verify_email("cloud@example.com", reg["dev_only_verification_code"], settings=cfg)["session_token"]
+    tok_other = test_auth.start_guest(settings=cfg)["session_token"]
+
+    from app.db.postgres_repo import PostgresRepository
+
+    repo = PostgresRepository()
+    pg_rows: dict[str, dict] = {}
+
+    def fake_save_snapshot(**kwargs):
+        pg_rows[kwargs["dataset_id"]] = dict(kwargs)
+        return {"persisted": True, "reason": "ok", "message": "Saved snapshot"}
+
+    def fake_load_snapshot(dataset_id: str, owner_key: str, is_guest: bool, settings=None):
+        row = pg_rows.get(dataset_id)
+        if not row or row["owner_key"] != owner_key or bool(row["is_guest"]) != bool(is_guest):
+            return None
+        exp = row.get("expires_at")
+        if exp is not None and exp <= datetime.now(timezone.utc):
+            return None
+        return row
+
+    app = create_app()
+    client = TestClient(app)
+
+    store_instance_1 = DatasetStore()
+    store_instance_2 = DatasetStore()
+
+    csv_bytes = (
+        b"match_id,match_date,map,agent,kills,deaths,assists,match_result\n"
+        b"M1,2026-11-01,Ascent,Jett,20,10,5,Win\n"
+        b"M2,2026-11-02,Bind,Clove,18,12,7,Win\n"
+    )
+
+    with (
+        patch("app.core.auth_store.auth_store", test_auth),
+        patch("app.api.routes_auth.auth_store", test_auth),
+        patch("app.api.routes_datasets.auth_store", test_auth),
+        patch("app.api.routes_analytics.auth_store", test_auth),
+        patch("app.core.auth_store.get_settings", lambda: cfg),
+        patch("app.db.postgres_repo.postgres_repo", repo),
+        patch("app.core.store.postgres_repo", repo),
+        patch("app.api.routes_datasets.postgres_repo", repo),
+        patch.object(repo, "save_dataset_snapshot", side_effect=fake_save_snapshot),
+        patch.object(repo, "load_dataset_snapshot", side_effect=fake_load_snapshot),
+        patch("app.api.routes_datasets.dataset_store", store_instance_1),
+        patch("app.api.routes_analytics.dataset_store", store_instance_1),
+    ):
+        up = client.post(
+            "/api/datasets/upload",
+            headers={"X-FM-Session": tok_user},
+            files={"file": ("cloud.csv", BytesIO(csv_bytes), "text/csv")},
+        )
+        assert up.status_code == 200
+        ds_id = up.json()["dataset_id"]
+        assert client.post(
+            f"/api/datasets/{ds_id}/process",
+            headers={"X-FM-Session": tok_user},
+            json={"persist_to_postgres": False},
+        ).status_code == 200
+        assert ds_id in pg_rows
+        assert pg_rows[ds_id]["expires_at"] is None  # permanent account dataset
+
+        # Guest upload receives non-null expiry
+        up_g = client.post(
+            "/api/datasets/upload",
+            headers={"X-FM-Session": tok_other},
+            files={"file": ("guest.csv", BytesIO(csv_bytes), "text/csv")},
+        )
+        assert up_g.status_code == 200
+        g_id = up_g.json()["dataset_id"]
+        assert pg_rows[g_id]["expires_at"] is not None
+
+    # Simulate completely fresh serverless instance (empty RAM store_instance_2)
+    with (
+        patch("app.core.auth_store.auth_store", test_auth),
+        patch("app.api.routes_datasets.auth_store", test_auth),
+        patch("app.api.routes_analytics.auth_store", test_auth),
+        patch("app.core.auth_store.get_settings", lambda: cfg),
+        patch("app.db.postgres_repo.postgres_repo", repo),
+        patch("app.core.store.postgres_repo", repo),
+        patch("app.api.routes_datasets.postgres_repo", repo),
+        patch.object(repo, "save_dataset_snapshot", side_effect=fake_save_snapshot),
+        patch.object(repo, "load_dataset_snapshot", side_effect=fake_load_snapshot),
+        patch("app.api.routes_datasets.dataset_store", store_instance_2),
+        patch("app.api.routes_analytics.dataset_store", store_instance_2),
+    ):
+        # Owner rebuilds dataset cleanly from PostgreSQL snapshot on instance 2
+        reopened = client.get(f"/api/datasets/{ds_id}", headers={"X-FM-Session": tok_user})
+        assert reopened.status_code == 200
+        assert reopened.json()["standardised"] is True
+        q2 = client.post(
+            f"/api/analytics/{ds_id}/query",
+            headers={"X-FM-Session": tok_user},
+            json={"game_id": "valorant"},
+        )
+        assert q2.status_code == 200
+        assert q2.json()["row_count"] == 2
+        assert client.get(f"/api/datasets/{ds_id}/export/csv", headers={"X-FM-Session": tok_user}).status_code == 200
+
+        # Non-owner still blocked with 404 on instance 2
+        assert client.get(f"/api/datasets/{ds_id}", headers={"X-FM-Session": tok_other}).status_code == 404
+
+        # Expired guest dataset cannot be loaded (404)
+        pg_rows[g_id]["expires_at"] = datetime.now(timezone.utc) - timedelta(seconds=5)
+        assert client.get(f"/api/datasets/{g_id}", headers={"X-FM-Session": tok_other}).status_code == 404
+
+
+
 
 

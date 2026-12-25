@@ -339,24 +339,171 @@ class PostgresRepository:
                 "message": f"PostgreSQL write error: {type(exc).__name__}",
             }
 
-    def list_user_datasets(self, owner_key: str, settings: Optional[Settings] = None) -> List[Dict[str, Any]]:
+    def save_dataset_snapshot(
+        self,
+        *,
+        dataset_id: str,
+        owner_key: str,
+        owner_email: Optional[str],
+        is_guest: bool,
+        source: str,
+        filename: str,
+        file_size_bytes: int,
+        file_hash: str,
+        selected_sheet: Optional[str],
+        detected_game: str,
+        confirmed_game: str,
+        confirmed_grain: str,
+        row_count: int,
+        column_count: int,
+        processing_status: str,
+        raw_bytes: bytes,
+        sheet_names: List[str],
+        state: Dict[str, Any],
+        expires_at: Optional[Any],
+        settings: Optional[Settings] = None,
+    ) -> Dict[str, Any]:
         cfg = settings or get_settings()
         if not cfg.postgres_configured:
-            return []
+            return {"persisted": False, "reason": "unconfigured"}
+
+        mig = self.run_migrations(cfg)
+        if not mig.get("applied"):
+            return {"persisted": False, "reason": "migration_failed"}
+
+        try:
+            with self._get_conn(cfg) as conn:
+                with conn.transaction():
+                    conn.execute(
+                        """
+                        INSERT INTO fm_datasets (
+                            dataset_id, owner_key, owner_email, is_guest, source, filename,
+                            file_size_bytes, file_hash, selected_sheet, detected_game,
+                            confirmed_game, confirmed_grain, row_count, column_count,
+                            processing_status, raw_bytes, sheet_names_json, state_json, expires_at
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
+                        ON CONFLICT (dataset_id) DO UPDATE SET
+                            selected_sheet = EXCLUDED.selected_sheet,
+                            detected_game = EXCLUDED.detected_game,
+                            confirmed_game = EXCLUDED.confirmed_game,
+                            confirmed_grain = EXCLUDED.confirmed_grain,
+                            row_count = EXCLUDED.row_count,
+                            column_count = EXCLUDED.column_count,
+                            processing_status = EXCLUDED.processing_status,
+                            raw_bytes = EXCLUDED.raw_bytes,
+                            sheet_names_json = EXCLUDED.sheet_names_json,
+                            state_json = EXCLUDED.state_json,
+                            expires_at = EXCLUDED.expires_at,
+                            updated_at = NOW()
+                        """,
+                        (
+                            dataset_id,
+                            owner_key,
+                            owner_email,
+                            is_guest,
+                            source,
+                            filename,
+                            file_size_bytes,
+                            file_hash,
+                            selected_sheet,
+                            detected_game,
+                            confirmed_game,
+                            confirmed_grain,
+                            row_count,
+                            column_count,
+                            processing_status,
+                            bytes(raw_bytes),
+                            json.dumps(sheet_names),
+                            json.dumps(state),
+                            expires_at,
+                        ),
+                    )
+            return {"persisted": True, "reason": "ok"}
+        except Exception as exc:
+            logger.exception("PostgreSQL save_dataset_snapshot failed for %s", dataset_id)
+            return {"persisted": False, "reason": type(exc).__name__}
+
+    def load_dataset_snapshot(
+        self,
+        dataset_id: str,
+        owner_key: str,
+        is_guest: bool,
+        settings: Optional[Settings] = None,
+    ) -> Optional[Dict[str, Any]]:
+        cfg = settings or get_settings()
+        if not cfg.postgres_configured or not owner_key:
+            return None
         try:
             with self._get_conn(cfg) as conn:
                 with conn.cursor() as cur:
                     cur.execute(
                         """
-                        SELECT dataset_id, filename, row_count, column_count,
-                               confirmed_grain, processing_status, updated_at
+                        SELECT dataset_id, owner_key, owner_email, is_guest, source, filename,
+                               file_size_bytes, file_hash, selected_sheet, detected_game,
+                               confirmed_game, confirmed_grain, processing_status,
+                               raw_bytes, sheet_names_json, state_json, expires_at
                         FROM fm_datasets
-                        WHERE owner_key = %s AND is_guest = FALSE
-                        ORDER BY updated_at DESC
+                        WHERE dataset_id = %s
+                          AND owner_key = %s
+                          AND is_guest = %s
+                          AND (expires_at IS NULL OR expires_at > NOW())
                         """,
-                        (owner_key,),
+                        (dataset_id, owner_key, is_guest),
                     )
-                    rows = cur.fetchall()
+                    row = cur.fetchone()
+            if not row or row[13] is None:
+                return None
+            return {
+                "dataset_id": row[0],
+                "owner_key": row[1],
+                "owner_email": row[2],
+                "is_guest": bool(row[3]),
+                "source": row[4] or "user_upload",
+                "filename": row[5],
+                "file_size_bytes": int(row[6]),
+                "file_hash": row[7],
+                "selected_sheet": row[8],
+                "detected_game": row[9],
+                "confirmed_game": row[10],
+                "confirmed_grain": row[11],
+                "processing_status": row[12],
+                "raw_bytes": bytes(row[13]),
+                "sheet_names": row[14] if isinstance(row[14], list) else json.loads(row[14] or "[]"),
+                "state": row[15] if isinstance(row[15], dict) else json.loads(row[15] or "{}"),
+                "expires_at": row[16],
+            }
+        except Exception:
+            logger.exception("PostgreSQL load_dataset_snapshot failed for %s", dataset_id)
+            return None
+
+    def list_user_datasets(
+        self, owner_key: str, *, is_guest: bool = False, settings: Optional[Settings] = None
+    ) -> List[Dict[str, Any]]:
+        cfg = settings or get_settings()
+        if not cfg.postgres_configured or not owner_key:
+            return []
+        try:
+            with self._get_conn(cfg) as conn:
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "DELETE FROM fm_datasets WHERE expires_at IS NOT NULL AND expires_at <= NOW()"
+                        )
+                        cur.execute(
+                            """
+                            SELECT dataset_id, filename, row_count, column_count,
+                                   confirmed_grain, processing_status, updated_at, is_guest
+                            FROM fm_datasets
+                            WHERE owner_key = %s
+                              AND is_guest = %s
+                              AND source != 'demo_data'
+                              AND (expires_at IS NULL OR expires_at > NOW())
+                            ORDER BY updated_at DESC
+                            """,
+                            (owner_key, is_guest),
+                        )
+                        rows = cur.fetchall()
             return [
                 {
                     "dataset_id": r[0],
@@ -366,7 +513,9 @@ class PostgresRepository:
                     "confirmed_grain": r[4],
                     "processing_status": r[5],
                     "updated_at": r[6].isoformat() if r[6] else None,
-                    "storage": "postgresql",
+                    "is_guest": bool(r[7]),
+                    "postgres_persisted": True,
+                    "storage": "temporary_guest" if r[7] else "postgresql",
                 }
                 for r in rows
             ]

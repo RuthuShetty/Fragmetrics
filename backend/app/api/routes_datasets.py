@@ -192,13 +192,19 @@ def list_my_datasets(
         }
         for r in dataset_store.list_for_owner(owner_key, is_guest)
     ]
-    pg_rows = [] if is_guest else postgres_repo.list_user_datasets(owner_key)
+    pg_rows = postgres_repo.list_user_datasets(owner_key, is_guest=is_guest)
+    merged: List[Dict[str, Any]] = list(in_memory)
+    seen_ids = {d["dataset_id"] for d in merged}
+    for row in pg_rows:
+        if row["dataset_id"] not in seen_ids:
+            merged.append(row)
+            seen_ids.add(row["dataset_id"])
     pg_status = postgres_repo.status()
     return {
         "owner_email": owner_email,
         "is_guest": is_guest,
-        "datasets": in_memory,
-        "postgres_datasets": pg_rows,
+        "datasets": merged,
+        "postgres_datasets": [] if is_guest else pg_rows,
         "postgres": pg_status,
     }
 
@@ -305,6 +311,7 @@ async def upload_dataset(
     _populate_profile_and_suggestions(
         record, forced_game_id=game_id.lower().strip() if game_id else None
     )
+    dataset_store.persist(record)
     return _serialize_record(record)
 
 
