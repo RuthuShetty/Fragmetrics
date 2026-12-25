@@ -560,6 +560,14 @@ def test_7_realistic_4mb_upload_limit_early_reject_and_xlsx_row_col_limits(tmp_p
         assert "4 MB" in res.json()["detail"]
 
 
+def test_8_public_postgres_migrate_endpoint_removed() -> None:
+    app = create_app()
+    client = TestClient(app)
+    res = client.post("/api/datasets/postgres/migrate")
+    assert res.status_code in (404, 405)
+
+
+
 
 
 

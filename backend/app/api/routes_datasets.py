@@ -161,17 +161,6 @@ def get_postgres_status(
     return postgres_repo.status()
 
 
-@router.post("/postgres/migrate")
-def run_postgres_migrations() -> dict:
-    res = postgres_repo.run_migrations()
-    if not res.get("applied"):
-        raise HTTPException(
-            status_code=503,
-            detail=res.get("reason") or res.get("error") or "PostgreSQL migration unavailable.",
-        )
-    return res
-
-
 @router.get("/my")
 def list_my_datasets(
     session_token: Optional[str] = Depends(resolve_request_session),

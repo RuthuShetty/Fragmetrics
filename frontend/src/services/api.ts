@@ -239,10 +239,6 @@ export function fetchPostgresStatus(): Promise<PostgresStatus> {
   return apiRequest<PostgresStatus>("/api/datasets/postgres/status");
 }
 
-export function runPostgresMigrations(): Promise<{ applied: boolean; version?: string }> {
-  return apiRequest("/api/datasets/postgres/migrate", { method: "POST" });
-}
-
 export interface OwnedDatasetSummary {
   dataset_id: string;
   filename: string;
