@@ -19,7 +19,25 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <noscript>
+      <div style="min-height:100vh;display:grid;place-items:center;background:#0a0b0e;color:#f3f6fa;font-family:Inter,sans-serif;padding:24px;text-align:center;">
+        <div style="max-width:460px;border:1px solid rgba(255,255,255,0.14);background:#111317;border-radius:6px;padding:24px;">
+          <h1 style="margin:0 0 10px;font-size:20px;color:#e13b45;">JavaScript Required — FRAGMETRICS</h1>
+          <p style="margin:0;font-size:14px;line-height:1.5;color:#a0a8b3;">
+            FRAGMETRICS requires JavaScript to process VALORANT match datasets, run analytics, and render interactive charts. Enable JavaScript in your browser settings and reload.
+          </p>
+        </div>
+      </div>
+    </noscript>
+    <div id="root">
+      <div
+        role="status"
+        aria-live="polite"
+        style="min-height:100vh;display:grid;place-items:center;background:#0a0b0e;color:#a0a8b3;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.08em;"
+      >
+        LOADING FRAGMETRICS...
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

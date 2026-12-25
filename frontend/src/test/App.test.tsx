@@ -5,7 +5,7 @@ import { ThemeProvider } from "../theme/ThemeProvider";
 import { AuthProvider } from "../state/AuthContext";
 import { DatasetProvider } from "../state/DatasetContext";
 import { AppShell } from "../app/AppShell";
-import App from "../App";
+import App, { AppErrorBoundary, resolveRouteTitle } from "../App";
 
 vi.mock("echarts", () => ({
   init: () => ({
@@ -174,5 +174,29 @@ describe("FRAGMETRICS VALORANT Analytics Platform", () => {
       expect(champHistoryBtnLink?.getAttribute("href")).toBe("/app/championships");
     });
     fetchSpy.mockRestore();
+  });
+
+  it("assigns distinct per-route tab titles and catches render failures in AppErrorBoundary", () => {
+    expect(resolveRouteTitle("/")).toBe("Home · FRAGMETRICS");
+    expect(resolveRouteTitle("/login")).toBe("Sign In · FRAGMETRICS");
+    expect(resolveRouteTitle("/app/personal-analytics")).toBe("Personal Analytics · FRAGMETRICS");
+    expect(resolveRouteTitle("/app/pipeline")).toBe("Data Engineering Pipeline · FRAGMETRICS");
+    expect(resolveRouteTitle("/app/intelligence")).toBe("Performance Intelligence · FRAGMETRICS");
+    expect(resolveRouteTitle("/app/regions")).toBe("VCT Regions · FRAGMETRICS");
+    expect(resolveRouteTitle("/app/championships")).toBe("Championship History · FRAGMETRICS");
+    expect(resolveRouteTitle("/app/settings")).toBe("Settings · FRAGMETRICS");
+
+    const Bomb = () => {
+      throw new Error("Simulated chart crash");
+    };
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <AppErrorBoundary>
+        <Bomb />
+      </AppErrorBoundary>
+    );
+    expect(screen.getByTestId("app-error-boundary")).toBeInTheDocument();
+    expect(screen.getByText(/Simulated chart crash/i)).toBeInTheDocument();
+    consoleSpy.mockRestore();
   });
 });

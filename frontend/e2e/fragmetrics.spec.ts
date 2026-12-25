@@ -44,7 +44,7 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     });
 
     await page.goto("/");
-    expect(await page.title()).toBe("FRAGMETRICS");
+    await expect(page).toHaveTitle("Home · FRAGMETRICS");
     await expect(page.locator('link[rel="shortcut icon"]')).toHaveAttribute("href", "/favicon.ico?v=3");
     await expect(page.locator('link[rel="icon"][sizes="32x32"]')).toHaveAttribute("href", "/favicon-32x32.png?v=3");
     await expect(page.locator('link[rel="icon"][sizes="16x16"]')).toHaveAttribute("href", "/favicon-16x16.png?v=3");
@@ -175,7 +175,7 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.goto("/");
     await page.getByRole("link", { name: /EXPLORE ANALYTICS/i }).click();
     await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fpersonal-analytics/);
-    expect(await page.title()).toBe("FRAGMETRICS");
+    await expect(page).toHaveTitle("Sign In · FRAGMETRICS");
     await expect(page.getByText(/Email accounts use PBKDF2 password hashing/i)).toHaveCount(0);
     await page.getByRole("button", { name: /Forgot password\?/i }).click();
     await expect(page.getByText(/RESET PASSWORD VIA EMAIL CODE/i)).toBeVisible();
@@ -189,19 +189,19 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     const guestSessionCookie = guestCookies.find((c) => c.name === "fm_session");
     expect(guestSessionCookie?.httpOnly).toBe(true);
 
-    const routes: Array<{ nav: string; url: RegExp; header: string }> = [
-      { nav: "Personal Analytics", url: /\/app\/personal-analytics/, header: "VALORANT // PERSONAL ANALYTICS" },
-      { nav: "Data Engineering Pipeline", url: /\/app\/pipeline/, header: "VALORANT // DATA PIPELINE" },
-      { nav: "Performance Intelligence", url: /\/app\/intelligence/, header: "VALORANT // PERFORMANCE INTELLIGENCE" },
-      { nav: "VCT Regions", url: /\/app\/regions/, header: "VALORANT // VCT REGIONS" },
-      { nav: "Championship History", url: /\/app\/championships/, header: "VALORANT // CHAMPIONSHIP HISTORY" },
-      { nav: "Settings", url: /\/app\/settings/, header: "VALORANT // SETTINGS" },
+    const routes: Array<{ nav: string; url: RegExp; header: string; title: string }> = [
+      { nav: "Personal Analytics", url: /\/app\/personal-analytics/, header: "VALORANT // PERSONAL ANALYTICS", title: "Personal Analytics · FRAGMETRICS" },
+      { nav: "Data Engineering Pipeline", url: /\/app\/pipeline/, header: "VALORANT // DATA PIPELINE", title: "Data Engineering Pipeline · FRAGMETRICS" },
+      { nav: "Performance Intelligence", url: /\/app\/intelligence/, header: "VALORANT // PERFORMANCE INTELLIGENCE", title: "Performance Intelligence · FRAGMETRICS" },
+      { nav: "VCT Regions", url: /\/app\/regions/, header: "VALORANT // VCT REGIONS", title: "VCT Regions · FRAGMETRICS" },
+      { nav: "Championship History", url: /\/app\/championships/, header: "VALORANT // CHAMPIONSHIP HISTORY", title: "Championship History · FRAGMETRICS" },
+      { nav: "Settings", url: /\/app\/settings/, header: "VALORANT // SETTINGS", title: "Settings · FRAGMETRICS" },
     ];
 
     for (const item of routes) {
       await page.getByRole("link", { name: item.nav }).click();
       await expect(page).toHaveURL(item.url);
-      expect(await page.title()).toBe("FRAGMETRICS");
+      await expect(page).toHaveTitle(item.title);
       await expect(page.getByTestId("header-context-label")).toHaveText(item.header);
       await expect(page.locator('a[title="Ruthu\'s cat Kuro!!"]')).toBeVisible();
 
@@ -241,7 +241,7 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.waitForTimeout(200);
     const reloadedY = await page.evaluate(() => window.scrollY || document.documentElement.scrollTop);
     expect(reloadedY).toBeLessThanOrEqual(2);
-    expect(await page.title()).toBe("FRAGMETRICS");
+    await expect(page).toHaveTitle("Championship History · FRAGMETRICS");
     const cookiesAfterReload = await page.context().cookies();
     expect(cookiesAfterReload.some((c) => c.name === "fm_session" && c.value === guestSessionCookie?.value)).toBe(true);
 
@@ -283,7 +283,7 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     // Navigate to Settings
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(/\/app\/settings/);
-    expect(await page.title()).toBe("FRAGMETRICS");
+    await expect(page).toHaveTitle("Settings · FRAGMETRICS");
 
     // Existing Appearance & Account Environment preserved cleanly
     await expect(page.getByRole("heading", { name: /Appearance & Account Environment/i })).toBeVisible();
