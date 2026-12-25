@@ -47,7 +47,13 @@ import { GameLogo } from "../components/GameEmblem";
 import { ScrollSection } from "../components/ScrollReveal";
 
 const GUEST_PREFS_STORAGE_KEY = "fragmetrics_guest_preferences_v1";
-const LOCAL_PREFS_STORAGE_KEY = "fragmetrics_local_preferences_v1";
+const ACCOUNT_PREFS_STORAGE_PREFIX = "fragmetrics_account_preferences_v1:";
+
+function getPrefsStorageKey(isAuth: boolean, email?: string | null): string | null {
+  if (!isAuth) return GUEST_PREFS_STORAGE_KEY;
+  const cleaned = email?.trim().toLowerCase();
+  return cleaned ? `${ACCOUNT_PREFS_STORAGE_PREFIX}${cleaned}` : null;
+}
 
 function mergePreferences(raw: Partial<UserPreferencesPayload>): UserPreferencesPayload {
   return {
@@ -64,11 +70,11 @@ function mergePreferences(raw: Partial<UserPreferencesPayload>): UserPreferences
   };
 }
 
-function readLocalPreferences(): UserPreferencesPayload | null {
+function readLocalPreferences(isAuth: boolean, email?: string | null): UserPreferencesPayload | null {
   try {
-    const raw =
-      localStorage.getItem(LOCAL_PREFS_STORAGE_KEY) ??
-      localStorage.getItem(GUEST_PREFS_STORAGE_KEY);
+    const key = getPrefsStorageKey(isAuth, email);
+    if (!key) return null;
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     return mergePreferences(JSON.parse(raw) as Partial<UserPreferencesPayload>);
   } catch {
@@ -76,11 +82,15 @@ function readLocalPreferences(): UserPreferencesPayload | null {
   }
 }
 
-function writeLocalPreferences(nextPrefs: UserPreferencesPayload): void {
+function writeLocalPreferences(
+  nextPrefs: UserPreferencesPayload,
+  isAuth: boolean,
+  email?: string | null
+): void {
   try {
-    const serialized = JSON.stringify(nextPrefs);
-    localStorage.setItem(LOCAL_PREFS_STORAGE_KEY, serialized);
-    localStorage.setItem(GUEST_PREFS_STORAGE_KEY, serialized);
+    const key = getPrefsStorageKey(isAuth, email);
+    if (!key) return;
+    localStorage.setItem(key, JSON.stringify(nextPrefs));
   } catch {
     // ignore storage errors
   }
@@ -263,7 +273,7 @@ export default function SettingsPage() {
     try {
       const res = await fetchUserPreferences();
       if (res.scope === "guest_temporary") {
-        const local = readLocalPreferences();
+        const local = readLocalPreferences(false, null);
         setPrefs(local ?? mergePreferences(res.preferences));
         setPrefsScope("Browser Local Storage (Guest session — survives refresh, local only)");
       } else {
@@ -275,7 +285,7 @@ export default function SettingsPage() {
         );
       }
     } catch {
-      const local = readLocalPreferences();
+      const local = readLocalPreferences(isAuth, session?.email);
       setPrefs(local ?? DEFAULT_PREFS);
       setPrefsScope(
         local
@@ -497,7 +507,7 @@ export default function SettingsPage() {
     clearFeedback();
     setPrefsBusy(true);
     try {
-      writeLocalPreferences(nextPrefs);
+      writeLocalPreferences(nextPrefs, isAuth, session?.email);
       if (!isAuth) {
         setPrefs(nextPrefs);
         setPrefsScope("Browser Local Storage (Guest session — survives refresh, local only)");
@@ -508,7 +518,7 @@ export default function SettingsPage() {
         const res = await saveUserPreferences(nextPrefs);
         setPrefs(mergePreferences(res.preferences));
         setPrefsScope(
-          res.storage === "postgres"
+          res.storage === "postgresql" || res.storage === "postgres"
             ? "Account Database (POSTGRES — synced)"
             : "Account Storage (Server SQLite)"
         );
@@ -558,7 +568,7 @@ export default function SettingsPage() {
       const toRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
-        if (k && !preservedKeys.has(k)) {
+        if (k && !preservedKeys.has(k) && !k.startsWith(ACCOUNT_PREFS_STORAGE_PREFIX)) {
           toRemove.push(k);
         }
       }
