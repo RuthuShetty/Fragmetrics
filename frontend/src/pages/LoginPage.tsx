@@ -310,7 +310,7 @@ export default function LoginPage() {
             </div>
           </section>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: "14px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))", gap: "14px" }}>
           {/* Primary Auth Panel: SIGN IN / CREATE ACCOUNT / VERIFY / RESET */}
           <section className="fm-panel" style={{ padding: "20px", display: "grid", gap: "14px", alignContent: "start" }}>
             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>

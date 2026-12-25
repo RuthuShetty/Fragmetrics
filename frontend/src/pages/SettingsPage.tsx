@@ -613,7 +613,7 @@ export default function SettingsPage() {
       </header>
 
       <ScrollSection>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: "14px", alignItems: "stretch" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: "14px", alignItems: "stretch" }}>
           <section className="fm-panel" style={{ padding: "18px", display: "grid", gap: "10px", alignContent: "start" }}>
             <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)" }}>
               SURFACE THEME MODE (ACTIVE: {resolvedTheme.toUpperCase()})

@@ -562,7 +562,7 @@ export default function PerformanceIntelligencePage() {
 
             {(summary.best_match || summary.worst_match) && (
               <ScrollSection>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: "12px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 290px), 1fr))", gap: "12px" }}>
                   {summary.best_match && (
                     <div className="fm-panel" style={{ padding: "14px 16px", borderLeft: "2px solid var(--status-good)" }}>
                       <div className="mono" style={{ fontSize: "10px", color: "var(--status-good)" }}>
@@ -610,7 +610,7 @@ export default function PerformanceIntelligencePage() {
                   />
                 )}
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: "12px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 400px), 1fr))", gap: "12px" }}>
                   {kdProgressionOption && (
                     <div className="fm-panel chart-card">
                       <div className="chart-title">
@@ -712,7 +712,7 @@ export default function PerformanceIntelligencePage() {
 
             {/* 5.4 Consistency Analysis + 5.5 Evidence-Backed Insights */}
             <ScrollSection>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: "12px" }}>
                 <div className="fm-panel" style={{ padding: "18px", display: "grid", gap: "12px", alignContent: "start" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span className="mono" style={{ fontSize: "11px", color: "var(--game-primary)" }}>
@@ -929,7 +929,7 @@ export default function PerformanceIntelligencePage() {
 
             {/* 5.2 Agent Intelligence + 5.3 Map Intelligence */}
             <ScrollSection>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: "12px" }}>
                 <div className="fm-panel" style={{ padding: "18px", display: "grid", gap: "12px", alignContent: "start" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span className="mono" style={{ fontSize: "11px", color: "var(--game-primary)" }}>

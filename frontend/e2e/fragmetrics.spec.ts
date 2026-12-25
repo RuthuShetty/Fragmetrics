@@ -347,6 +347,17 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     );
     expect(settingsMobileOverflow).toBeLessThanOrEqual(4);
 
+    // 320px narrow phone check on Settings, Personal Analytics & Login (no horizontal overflow)
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const p of ["/app/settings", "/app/personal-analytics", "/login"]) {
+      await page.goto(p);
+      await page.waitForTimeout(150);
+      const narrowOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(narrowOverflow, `320px overflow on ${p}`).toBeLessThanOrEqual(4);
+    }
+
     expect(consoleErrors).toEqual([]);
   });
 
