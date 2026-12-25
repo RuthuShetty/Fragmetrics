@@ -235,3 +235,86 @@ def test_neon_postgres_url_normalisation_pooler_flags_and_idempotent_migrations(
         assert kwargs.get("prepare_threshold") is None
         assert kwargs.get("connect_timeout") == 10
         assert "sslmode=require" in mock_connect.call_args[0][0]
+
+
+def test_demo_mode_etl_analytics_and_isolation(tmp_path: Path) -> None:
+    auth_db = tmp_path / "auth_demo_test.db"
+    test_auth = AuthStore(db_path=auth_db)
+    cfg = Settings(
+        _env_file=None,
+        app_env="development",
+        auth_secret_key="demo-secret",
+        auth_db_path=str(auth_db),
+        smtp_host="",
+        smtp_from_email="",
+    )
+    with patch("app.api.routes_datasets.auth_store", test_auth), patch(
+        "app.api.routes_analytics.auth_store", test_auth
+    ), patch("app.api.routes_auth.auth_store", test_auth):
+        # Authenticated user & guest session
+        g = client.post("/api/auth/guest")
+        assert g.status_code == 200
+        guest_sess = g.json()["session_token"]
+
+        reg = test_auth.register("demouser@example.com", "Valorant123", "Valorant123", settings=cfg)
+        user_sess = test_auth.verify_email("demouser@example.com", reg["dev_only_verification_code"], settings=cfg)["session_token"]
+
+        # Start Demo Mode for guest -> runs 9-stage ETL cleanly without PostgreSQL writes
+        with patch("app.db.postgres_repo.postgres_repo.save_etl_bundle") as mock_pg_save:
+            demo_res = client.post("/api/datasets/demo", headers={"X-FM-Session": guest_sess})
+            assert demo_res.status_code == 200
+            demo_body = demo_res.json()
+            assert demo_body["source"] == "demo_data"
+            assert demo_body["is_demo"] is True
+            assert 50 <= demo_body["row_count"] <= 100
+            assert demo_body["standardised"] is True
+            assert demo_body["postgres_persisted"] is False
+            assert demo_body["etl_run"]["status"] == "completed"
+            assert [s["label"] for s in demo_body["etl_run"]["stages"]] == [
+                "UPLOAD", "EXTRACT", "PROFILE", "VALIDATE", "CLEAN", "TRANSFORM", "STANDARDISE", "LOAD", "ANALYSE"
+            ]
+            # Verify even explicit re-execution for registered user never writes demo data to PostgreSQL
+            user_demo = client.post("/api/datasets/demo", headers={"X-FM-Session": user_sess})
+            assert user_demo.status_code == 200
+            re_proc = client.post(
+                f"/api/datasets/{user_demo.json()['dataset_id']}/process",
+                headers={"X-FM-Session": user_sess},
+                json={"drop_duplicates": False, "coerce_negatives_to_nan": True, "persist_to_postgres": True},
+            )
+            assert re_proc.status_code == 200
+            assert re_proc.json()["postgres_persisted"] is False
+            assert mock_pg_save.call_count == 0
+
+        # Query full analytics + Performance Intelligence on Demo dataset
+        an = client.post(
+            f"/api/analytics/{demo_body['dataset_id']}/query",
+            headers={"X-FM-Session": guest_sess},
+            json={"game_id": "valorant"},
+        )
+        assert an.status_code == 200
+        payload = an.json()
+        intel = payload["performance_intelligence"]
+        ps = intel["personal_summary"]
+        assert ps["total_matches"] == demo_body["row_count"]
+        assert ps["wins"] + ps["losses"] == demo_body["row_count"]
+        assert ps["kd_ratio"] is not None
+        assert ps["avg_acs"] is not None
+        assert ps["headshot_pct"] is not None
+        assert len(payload["charts"]["matches"]) == demo_body["row_count"]
+        assert intel["agent_intelligence"]["available"] is True
+        assert len(intel["agent_intelligence"]["agents"]) >= 5
+        assert intel["map_intelligence"]["available"] is True
+        assert len(intel["map_intelligence"]["maps"]) >= 5
+        assert intel["consistency"]["available"] is True
+        assert len(intel["consistency"]["outliers"]) >= 1
+
+        # Demo dataset NEVER appears in /api/datasets/my saved user/guest dataset list
+        for sess_tok, demo_id in [(guest_sess, demo_body["dataset_id"]), (user_sess, user_demo.json()["dataset_id"])]:
+            my_list = client.get("/api/datasets/my", headers={"X-FM-Session": sess_tok})
+            assert my_list.status_code == 200
+            ids = {d["dataset_id"] for d in my_list.json()["datasets"]}
+            assert demo_id not in ids
+
+        # Clean up temporary demo sessions
+        assert client.delete(f"/api/datasets/{demo_body['dataset_id']}", headers={"X-FM-Session": guest_sess}).status_code == 200
+        assert client.delete(f"/api/datasets/{user_demo.json()['dataset_id']}", headers={"X-FM-Session": user_sess}).status_code == 200

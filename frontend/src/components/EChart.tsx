@@ -65,7 +65,7 @@ export function EChart({
       role="img"
       aria-label={ariaLabel}
       className={className}
-      style={{ width: "100%", height }}
+      style={{ width: "100%", maxWidth: "100%", height, overflow: "hidden" }}
     />
   );
 }

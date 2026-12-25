@@ -5,7 +5,7 @@ import { useDataset } from "../state/DatasetContext";
 import { useTheme } from "../theme/ThemeProvider";
 import { baseChartOption, getChartPalette, responsiveTimeAxisConfig } from "../theme/echartsTheme";
 import { EChart } from "../components/EChart";
-import { TelemetrySplitLayout } from "../components/CharacterAnalyticsPanel";
+import { AgentPerformanceAnalysis } from "../components/AgentPerformanceAnalysis";
 import { CollapsibleDataTable, CollapsibleSection } from "../components/CollapsibleDataSection";
 import { GameLogo } from "../components/GameEmblem";
 import { ScrollSection } from "../components/ScrollReveal";
@@ -167,35 +167,38 @@ export function PlayerAnalyticsPage() {
       </header>
 
       {filtered.length > 0 && (
-        <TelemetrySplitLayout data={analytics.character_analytics}>
-          <div style={{ display: "grid", gap: "14px", minWidth: 0 }}>
-            <div className="fm-panel" style={{ padding: "14px" }}>
-              <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
-                PLAYER PERFORMANCE COMPARISON (CONNECTED-DOT PLOT)
-              </div>
-              <EChart option={lineOption} height={240} ariaLabel="Player leaderboard connected-dot chart" />
+        <div style={{ display: "grid", gap: "14px", minWidth: 0 }}>
+          <div className="fm-panel" style={{ padding: "14px" }}>
+            <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+              PLAYER PERFORMANCE COMPARISON (CONNECTED-DOT PLOT)
             </div>
-
-            <CollapsibleDataTable
-              title="PLAYER LEADERBOARD"
-              rows={filtered}
-              columns={[
-                { key: "player", label: "Player" },
-                { key: "team", label: "Team" },
-                { key: "matches", label: "Records", numeric: true },
-                { key: "kills", label: "Kills", numeric: true },
-                { key: "deaths", label: "Deaths", numeric: true },
-                { key: "kd", label: "K/D", numeric: true },
-                { key: "kda", label: "KDA", numeric: true },
-                { key: "avg_damage", label: "Avg Dmg", numeric: true },
-                { key: "win_rate", label: "Win Rate %", numeric: true },
-              ]}
-              summary={`${filtered.length} players ranked by ${sortBy.toUpperCase()}.`}
-              defaultOpen={false}
-              pageSizeDefault={25}
-            />
+            <EChart option={lineOption} height={240} ariaLabel="Player leaderboard connected-dot chart" />
           </div>
-        </TelemetrySplitLayout>
+
+          <CollapsibleDataTable
+            title="PLAYER LEADERBOARD"
+            rows={filtered}
+            columns={[
+              { key: "player", label: "Player" },
+              { key: "team", label: "Team" },
+              { key: "matches", label: "Records", numeric: true },
+              { key: "kills", label: "Kills", numeric: true },
+              { key: "deaths", label: "Deaths", numeric: true },
+              { key: "kd", label: "K/D", numeric: true },
+              { key: "kda", label: "KDA", numeric: true },
+              { key: "avg_damage", label: "Avg Dmg", numeric: true },
+              { key: "win_rate", label: "Win Rate %", numeric: true },
+            ]}
+            summary={`${filtered.length} players ranked by ${sortBy.toUpperCase()}.`}
+            defaultOpen={false}
+            pageSizeDefault={25}
+          />
+
+          <AgentPerformanceAnalysis
+            characterAnalytics={analytics.character_analytics}
+            agentIntelligence={analytics.performance_intelligence?.agent_intelligence}
+          />
+        </div>
       )}
     </div>
   );

@@ -129,6 +129,8 @@ textarea {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
+  min-width: 0;
+  max-width: 100%;
   transition: var(--transition-theme);
 }
 
@@ -136,6 +138,8 @@ textarea {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
+  min-width: 0;
+  max-width: 100%;
   transition: var(--transition-theme);
 }
 

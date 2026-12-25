@@ -14,18 +14,20 @@ import {
 } from "lucide-react";
 import { useDataset } from "../state/DatasetContext";
 import {
+  deleteDatasetSession,
   downloadDatasetExport,
   previewDatasetCleaning,
   processDataset,
   queryDatasetAnalytics,
 } from "../services/api";
 import type { CleaningPreviewResponse, EtlStageRecord } from "../types/dataset";
+import { DemoModeBadge } from "../components/DemoModeBadge";
 import { GameLogo } from "../components/GameEmblem";
 import { CollapsibleDataTable, CollapsibleSection } from "../components/CollapsibleDataSection";
 import { ScrollSection } from "../components/ScrollReveal";
 
 export default function DataEngineeringPipelinePage() {
-  const { session, setSession, setAnalytics, setActiveBusy } = useDataset();
+  const { session, isDemoMode, setSession, setAnalytics, exitDemoMode, setActiveBusy } = useDataset();
 
   const [dropDupes, setDropDupes] = useState(true);
   const [coerceNegatives, setCoerceNegatives] = useState(true);
@@ -108,9 +110,21 @@ export default function DataEngineeringPipelinePage() {
             <div className="mono" style={{ fontSize: "11px", color: "var(--game-primary)" }}>
               DATA ENGINEERING PIPELINE // EXTRACT · TRANSFORM · LOAD
             </div>
-            <h1 className="display-font" style={{ margin: "2px 0 4px", fontSize: "22px" }}>
-              VALORANT ETL Execution &amp; Schema Control
-            </h1>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <h1 className="display-font" style={{ margin: "2px 0 4px", fontSize: "22px" }}>
+                VALORANT ETL Execution &amp; Schema Control
+              </h1>
+              {isDemoMode && (
+                <DemoModeBadge
+                  onExit={() => {
+                    const demoId = session?.dataset_id;
+                    exitDemoMode("valorant");
+                    if (demoId) void deleteDatasetSession(demoId).catch(() => undefined);
+                  }}
+                  compact
+                />
+              )}
+            </div>
             <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)" }}>
               Non-destructive profiling, previewable data cleaning, canonical MATCH / PLAYER /
               PERFORMANCE transformation, PostgreSQL loading, and telemetry monitoring.
@@ -226,10 +240,10 @@ export default function DataEngineeringPipelinePage() {
           <ScrollSection>
             <div className="kpi-matrix">
               <div className="kpi-cell">
-                <div className="kpi-label">Execution ID &amp; Owner</div>
+                <div className="kpi-label">Execution ID &amp; Source</div>
                 <div className="kpi-value" style={{ fontSize: "16px" }}>{session.etl_run?.run_id ?? "—"}</div>
                 <div className="kpi-sub">
-                  {session.owner_email ?? "Guest Session"} · {session.filename}
+                  {isDemoMode ? "Demo Data (Synthetic · Non-Persistent)" : (session.owner_email ?? "Guest Session")} · {session.filename}
                 </div>
               </div>
               <div className="kpi-cell">

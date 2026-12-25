@@ -106,6 +106,7 @@ class DatasetStore:
         owner_key: str = "guest:anon",
         owner_email: Optional[str] = None,
         is_guest: bool = True,
+        source: str = "user_upload",
     ) -> DatasetRecord:
         dataset_id = str(uuid.uuid4())[:12]
         digest = hashlib.sha256(raw_bytes).hexdigest()[:16]
@@ -117,6 +118,7 @@ class DatasetStore:
             sheet_names=sheet_names,
             selected_sheet=selected_sheet,
             raw_df=raw_df,
+            source=source,
             session_id=session_id or str(uuid.uuid4())[:12],
             owner_key=owner_key,
             owner_email=owner_email,
@@ -143,10 +145,17 @@ class DatasetStore:
             return record
         return record
 
-    def list_for_owner(self, owner_key: str, is_guest: bool) -> List[DatasetRecord]:
+    def list_for_owner(
+        self, owner_key: str, is_guest: bool, *, include_demo: bool = False
+    ) -> List[DatasetRecord]:
+        records = [
+            r
+            for r in self._datasets.values()
+            if (include_demo or r.source != "demo_data")
+        ]
         if is_guest:
-            return [r for r in self._datasets.values() if r.is_guest and r.owner_key == owner_key]
-        return [r for r in self._datasets.values() if not r.is_guest and r.owner_key == owner_key]
+            return [r for r in records if r.is_guest and r.owner_key == owner_key]
+        return [r for r in records if not r.is_guest and r.owner_key == owner_key]
 
     def delete(self, dataset_id: str) -> bool:
         path = self._safe_cache_path(dataset_id)

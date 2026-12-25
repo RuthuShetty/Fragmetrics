@@ -8,8 +8,10 @@ import {
   FileText,
   FolderOpen,
   RotateCcw,
+  Sparkles,
   Trash2,
   UploadCloud,
+  X,
 } from "lucide-react";
 import type { EChartsOption } from "echarts";
 import { useDataset } from "../state/DatasetContext";
@@ -29,6 +31,7 @@ import {
   fetchDatasetState,
   fetchMyDatasets,
   getBlankTemplateUrl,
+  loadDemoDataset,
   processDataset,
   queryDatasetAnalytics,
   selectExcelSheet,
@@ -37,9 +40,10 @@ import {
   type CanonicalFieldDef,
   type OwnedDatasetSummary,
 } from "../services/api";
+import { AgentPerformanceAnalysis } from "../components/AgentPerformanceAnalysis";
+import { DemoModeBadge } from "../components/DemoModeBadge";
 import { EChart } from "../components/EChart";
 import { GameLogo } from "../components/GameEmblem";
-import { TelemetrySplitLayout } from "../components/CharacterAnalyticsPanel";
 import { CollapsibleDataTable } from "../components/CollapsibleDataSection";
 import { ChartWindowBar } from "../components/ChartWindowBar";
 import { ScrollSection } from "../components/ScrollReveal";
@@ -59,8 +63,12 @@ export default function PersonalAnalyticsPage() {
     filters,
     dateFrom,
     dateTo,
+    isDemoMode,
+    hasPersonalDataset,
     setSession,
     setAnalytics,
+    enterDemoMode,
+    exitDemoMode,
     setFilters,
     setDateFrom,
     setDateTo,
@@ -77,8 +85,10 @@ export default function PersonalAnalyticsPage() {
   const [uploadPct, setUploadPct] = useState<number>(0);
   const [uploading, setUploading] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [inspectedMatch, setInspectedMatch] = useState<Record<string, unknown> | null>(null);
 
   const [canonicalFields, setCanonicalFields] = useState<CanonicalFieldDef[]>([]);
   const [myDatasets, setMyDatasets] = useState<OwnedDatasetSummary[]>([]);
@@ -136,6 +146,10 @@ export default function PersonalAnalyticsPage() {
       });
   }, [session?.dataset_id, session?.standardised, filters, dateFrom, dateTo]);
 
+  useEffect(() => {
+    setInspectedMatch(null);
+  }, [session?.dataset_id, isDemoMode]);
+
   const handleUpload = async (file: File) => {
     setError(null);
     setNotice(null);
@@ -157,6 +171,7 @@ export default function PersonalAnalyticsPage() {
       setSession(ds, "valorant");
       setAnalytics(null, "valorant");
       setShowMappingEditor(true);
+      setInspectedMatch(null);
       setNotice(
         `Uploaded ${ds.filename} (${ds.row_count} rows, ${ds.column_count} cols). Review column mapping below and click Run Analysis.`
       );
@@ -168,6 +183,42 @@ export default function PersonalAnalyticsPage() {
       setActiveBusy(false);
       setUploadPct(0);
     }
+  };
+
+  const handleExploreDemo = async () => {
+    setError(null);
+    setNotice(null);
+    setDemoLoading(true);
+    setActiveBusy(true);
+    try {
+      const ds = await loadDemoDataset();
+      const an = await queryDatasetAnalytics(ds.dataset_id, { game_id: "valorant" });
+      enterDemoMode(ds, an, "valorant");
+      setShowMappingEditor(false);
+      setInspectedMatch(null);
+      setNotice(
+        `Demo Mode active: loaded ${ds.row_count} synthetic VALORANT matches through the 9-stage ETL pipeline (isolated from personal account data).`
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed loading demo dataset");
+    } finally {
+      setDemoLoading(false);
+      setActiveBusy(false);
+    }
+  };
+
+  const handleExitDemo = () => {
+    const demoId = isDemoMode ? session?.dataset_id : undefined;
+    setInspectedMatch(null);
+    exitDemoMode("valorant");
+    if (demoId) {
+      void deleteDatasetSession(demoId).catch(() => undefined);
+    }
+    setNotice(
+      hasPersonalDataset
+        ? "Exited Demo Mode and restored your active personal dataset."
+        : "Exited Demo Mode. Upload a CSV or XLSX dataset whenever ready."
+    );
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
@@ -619,9 +670,12 @@ export default function PersonalAnalyticsPage() {
             <div className="mono" style={{ fontSize: "11px", color: "var(--game-primary)" }}>
               PERSONAL VALORANT WORKSPACE // {authSession?.mode === "authenticated" ? `OWNER: ${authSession.email}` : "TEMPORARY GUEST SESSION"}
             </div>
-            <h1 className="display-font" style={{ margin: "2px 0 4px", fontSize: "22px" }}>
-              Personal Analytics &amp; Match Dataset Studio
-            </h1>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <h1 className="display-font" style={{ margin: "2px 0 4px", fontSize: "22px" }}>
+                Personal Analytics &amp; Match Dataset Studio
+              </h1>
+              {isDemoMode && <DemoModeBadge onExit={handleExitDemo} compact />}
+            </div>
             <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)" }}>
               Upload CSV or XLSX match logs, inspect &amp; map columns accurately, and analyse
               personal K/D, win rate, agent usage, and map metrics.
@@ -638,7 +692,7 @@ export default function PersonalAnalyticsPage() {
               {showMappingEditor ? "Hide Inspection & Mapping" : "Review Mapping"}
             </button>
           )}
-          {session && (
+          {session && !isDemoMode && (
             <button type="button" className="fm-btn" onClick={handleDeleteActive} style={{ fontSize: "12px", color: "var(--status-bad)" }}>
               <Trash2 size={13} /> Remove Dataset
             </button>
@@ -686,18 +740,24 @@ export default function PersonalAnalyticsPage() {
               <UploadCloud size={28} color="var(--game-primary)" />
               <div>
                 <div className="display-font" style={{ fontSize: "15.5px", fontWeight: 700 }}>
-                  {session ? `Replace Active File (${session.filename})` : "Drop VALORANT CSV or XLSX Dataset Here"}
+                  {session
+                    ? isDemoMode
+                      ? `Upload Personal File to Replace Demo (${session.filename})`
+                      : `Replace Active File (${session.filename})`
+                    : "Drop VALORANT CSV or XLSX Dataset Here"}
                 </div>
                 <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "3px" }}>
                   CSV or multi-sheet XLSX · Max 100 MB ·{" "}
-                  {authSession?.mode === "authenticated"
-                    ? "Private to your verified account"
-                    : "Temporary guest session unless exported"}
+                  {isDemoMode
+                    ? "Currently exploring synthetic Demo Data — uploading transitions straight to your personal data"
+                    : authSession?.mode === "authenticated"
+                      ? "Private to your verified account"
+                      : "Temporary guest session unless exported"}
                 </div>
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -713,11 +773,22 @@ export default function PersonalAnalyticsPage() {
               <button
                 type="button"
                 className="fm-btn fm-btn-primary"
-                disabled={uploading}
+                disabled={uploading || demoLoading}
                 onClick={() => fileInputRef.current?.click()}
               >
                 <FolderOpen size={14} /> {uploading ? `Uploading ${uploadPct}%...` : "Browse CSV / XLSX"}
               </button>
+              {!isDemoMode && (
+                <button
+                  type="button"
+                  data-testid="explore-demo-btn"
+                  className="fm-btn"
+                  disabled={uploading || demoLoading}
+                  onClick={() => void handleExploreDemo()}
+                >
+                  <Sparkles size={14} /> {demoLoading ? "Loading Demo..." : "EXPLORE DEMO DATA"}
+                </button>
+              )}
             </div>
           </div>
 
@@ -936,63 +1007,137 @@ export default function PersonalAnalyticsPage() {
         </ScrollSection>
       )}
 
-      {/* Personal Analytics Dashboard with Horizontally Draggable Agent Telemetry */}
+      {/* Personal Analytics Dashboard (Full-Width, Graphs-First 6-Section Architecture) */}
       {analytics && ps ? (
-        <TelemetrySplitLayout data={analytics.character_analytics}>
-          <div className="dash-grid">
-            {/* Filters */}
-            <div className="filter-bar">
-              {Object.entries(analytics.available_filters).map(([dim, opts]) => (
-                <div key={dim} style={{ minWidth: "130px" }}>
-                  <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "3px" }}>
-                    {dim.toUpperCase()}
-                  </label>
-                  <select
-                    className="fm-select"
-                    value={filters[dim]?.[0] ?? ""}
-                    onChange={(e) => setFilters({ ...filters, [dim]: e.target.value ? [e.target.value] : [] })}
-                    style={{ padding: "4px 8px", fontSize: "12px" }}
-                  >
-                    <option value="">All ({opts.length})</option>
-                    {opts.map((o) => (
-                      <option key={o} value={o}>{o}</option>
-                    ))}
-                  </select>
-                </div>
-              ))}
-              {analytics.date_range.min && (
-                <>
-                  <div>
-                    <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "3px" }}>FROM</label>
-                    <input type="date" className="fm-input" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ padding: "4px 8px", fontSize: "12px" }} />
-                  </div>
-                  <div>
-                    <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "3px" }}>TO</label>
-                    <input type="date" className="fm-input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ padding: "4px 8px", fontSize: "12px" }} />
-                  </div>
-                </>
-              )}
-              {(Object.values(filters).some((v) => v.length > 0) || dateFrom || dateTo) && (
-                <button type="button" className="fm-btn" style={{ padding: "5px 10px", fontSize: "11px" }} onClick={() => { setFilters({}); setDateFrom(""); setDateTo(""); }}>
-                  <RotateCcw size={12} /> Reset
-                </button>
-              )}
-
-              <div style={{ marginLeft: "auto", display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                <button type="button" className="fm-btn" style={{ fontSize: "11px", padding: "5px 9px" }} onClick={() => session && void downloadDatasetExport(session.dataset_id, "csv", "cleaned.csv")}>
-                  <FileText size={12} /> CSV
-                </button>
-                <button type="button" className="fm-btn" style={{ fontSize: "11px", padding: "5px 9px" }} onClick={() => session && void downloadDatasetExport(session.dataset_id, "xlsx", "report.xlsx")}>
-                  <FileSpreadsheet size={12} /> Excel
-                </button>
-                <button type="button" className="fm-btn fm-btn-primary" style={{ fontSize: "11px", padding: "5px 9px" }} onClick={() => session && void downloadDatasetExport(session.dataset_id, "pdf", "report.pdf")}>
-                  <Download size={12} /> PDF Report
-                </button>
+        <div className="dash-grid" data-testid="personal-analytics-dashboard">
+          {/* SECTION 1 — FILTERS AND EXPORT CONTROLS */}
+          <div className="filter-bar" data-testid="analytics-filters-bar">
+            {Object.entries(analytics.available_filters).map(([dim, opts]) => (
+              <div key={dim} style={{ minWidth: "130px" }}>
+                <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "3px" }}>
+                  {dim.toUpperCase()}
+                </label>
+                <select
+                  className="fm-select"
+                  value={filters[dim]?.[0] ?? ""}
+                  onChange={(e) => setFilters({ ...filters, [dim]: e.target.value ? [e.target.value] : [] })}
+                  style={{ padding: "4px 8px", fontSize: "12px" }}
+                >
+                  <option value="">All ({opts.length})</option>
+                  {opts.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
               </div>
-            </div>
+            ))}
+            {analytics.date_range.min && (
+              <>
+                <div>
+                  <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "3px" }}>FROM</label>
+                  <input type="date" className="fm-input" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ padding: "4px 8px", fontSize: "12px" }} />
+                </div>
+                <div>
+                  <label className="mono" style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", marginBottom: "3px" }}>TO</label>
+                  <input type="date" className="fm-input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ padding: "4px 8px", fontSize: "12px" }} />
+                </div>
+              </>
+            )}
+            {(Object.values(filters).some((v) => v.length > 0) || dateFrom || dateTo) && (
+              <button type="button" className="fm-btn" style={{ padding: "5px 10px", fontSize: "11px" }} onClick={() => { setFilters({}); setDateFrom(""); setDateTo(""); }}>
+                <RotateCcw size={12} /> Reset
+              </button>
+            )}
 
-            {/* Top 3 Prominent Balanced KPIs: AVERAGE K/D, BEST AGENT, BEST MAP */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "10px" }}>
+            <div style={{ marginLeft: "auto", display: "flex", gap: "6px", flexWrap: "wrap" }}>
+              <button type="button" className="fm-btn" style={{ fontSize: "11px", padding: "5px 9px" }} onClick={() => session && void downloadDatasetExport(session.dataset_id, "csv", "cleaned.csv")}>
+                <FileText size={12} /> CSV
+              </button>
+              <button type="button" className="fm-btn" style={{ fontSize: "11px", padding: "5px 9px" }} onClick={() => session && void downloadDatasetExport(session.dataset_id, "xlsx", "report.xlsx")}>
+                <FileSpreadsheet size={12} /> Excel
+              </button>
+              <button type="button" className="fm-btn fm-btn-primary" style={{ fontSize: "11px", padding: "5px 9px" }} onClick={() => session && void downloadDatasetExport(session.dataset_id, "pdf", "report.pdf")}>
+                <Download size={12} /> PDF Report
+              </button>
+            </div>
+          </div>
+
+          {/* SECTION 2 — STATISTICAL GRAPHS (Full-Width, Stacked One Per Row) */}
+          <div data-testid="personal-analytics-graphs" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "12px" }}>
+            {rawTrends && rawTrends.labels.length > 0 && (
+              <ChartWindowBar
+                windowMode={windowMode}
+                onChangeMode={setWindowMode}
+                customStart={customStart}
+                customEnd={customEnd}
+                onChangeStart={setCustomStart}
+                onChangeEnd={setCustomEnd}
+                totalMatches={rawTrends.labels.length}
+                shownMatches={slicedTrends?.labels.length ?? 0}
+                hasDates={Boolean(rawTrends.dates && rawTrends.dates.some(Boolean))}
+              />
+            )}
+
+            {kdLineOption && (
+              <div className="fm-panel" data-testid="fullwidth-chart-row" style={{ padding: "14px 16px" }}>
+                <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                  K/D PROGRESSION OVER MATCHES
+                </div>
+                <EChart option={kdLineOption} height={275} ariaLabel="Match K/D progression line chart" />
+              </div>
+            )}
+            {winRateLineOption && (
+              <div className="fm-panel" data-testid="fullwidth-chart-row" style={{ padding: "14px 16px" }}>
+                <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                  ROLLING WIN RATE % PROGRESSION
+                </div>
+                <EChart option={winRateLineOption} height={275} ariaLabel="Rolling win rate line chart" />
+              </div>
+            )}
+            {killsDeathsLineOption && (
+              <div className="fm-panel" data-testid="fullwidth-chart-row" style={{ padding: "14px 16px" }}>
+                <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                  KILLS &amp; DEATHS PROGRESSION OVER MATCHES
+                </div>
+                <EChart option={killsDeathsLineOption} height={275} ariaLabel="Kills and deaths progression line chart" />
+              </div>
+            )}
+            {combatTrendOption && (
+              <div className="fm-panel" data-testid="fullwidth-chart-row" style={{ padding: "14px 16px" }}>
+                <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                  DAMAGE &amp; HEADSHOT % PROGRESSION
+                </div>
+                <EChart option={combatTrendOption} height={275} ariaLabel="Damage and headshot progression line chart" />
+              </div>
+            )}
+            {kdDistributionOption && (
+              <div className="fm-panel" data-testid="fullwidth-chart-row" style={{ padding: "14px 16px" }}>
+                <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                  K/D FREQUENCY DISTRIBUTION CURVE
+                </div>
+                <EChart option={kdDistributionOption} height={255} ariaLabel="K/D frequency distribution curve" />
+              </div>
+            )}
+            {scatterDamageKdOption && (
+              <div className="fm-panel" data-testid="fullwidth-chart-row" style={{ padding: "14px 16px" }}>
+                <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                  DAMAGE DEALT VS K/D CORRELATION (SCATTER)
+                </div>
+                <EChart option={scatterDamageKdOption} height={255} ariaLabel="Damage versus K/D scatter correlation plot" />
+              </div>
+            )}
+            {mapProfileLineOption && (
+              <div className="fm-panel" data-testid="fullwidth-chart-row" style={{ padding: "14px 16px" }}>
+                <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                  MAP WIN RATE % &amp; K/D PROFILE (CONNECTED-DOT CATEGORICAL COMPARISON)
+                </div>
+                <EChart option={mapProfileLineOption} height={255} ariaLabel="Map win rate and K/D connected-dot chart" />
+              </div>
+            )}
+          </div>
+
+          {/* SECTION 3 — ANALYTICS SUMMARY CARDS */}
+          <div data-testid="analytics-summary-cards" style={{ display: "grid", gap: "12px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "10px" }}>
               {/* 1. AVERAGE K/D */}
               <div className="fm-panel" style={{ padding: "14px 16px", borderTop: "2px solid var(--game-primary)", display: "grid", gap: "6px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -1117,6 +1262,15 @@ export default function PersonalAnalyticsPage() {
                 </div>
               </div>
               <div className="kpi-cell">
+                <div className="kpi-label">Average ACS</div>
+                <div className="kpi-value" style={{ color: "var(--game-hover)" }}>
+                  {ps.avg_acs != null ? ps.avg_acs.toFixed(1) : "N/A"}
+                </div>
+                <div className="kpi-sub">
+                  Headshot %: {ps.headshot_pct != null ? `${ps.headshot_pct}%` : "Unconfirmed"}
+                </div>
+              </div>
+              <div className="kpi-cell">
                 <div className="kpi-label">Avg Kills / Damage / HS%</div>
                 <div className="kpi-value">{ps.avg_kills ?? "N/A"}</div>
                 <div className="kpi-sub">
@@ -1127,7 +1281,7 @@ export default function PersonalAnalyticsPage() {
 
             {/* Best & Worst Match Highlights */}
             {(ps.best_match || ps.worst_match) && (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "10px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "10px" }}>
                 {ps.best_match && (
                   <div className="fm-panel" style={{ padding: "12px 14px", borderLeft: "2px solid var(--status-good)" }}>
                     <div className="mono" style={{ fontSize: "10px", color: "var(--status-good)" }}>BEST MATCH</div>
@@ -1152,92 +1306,173 @@ export default function PersonalAnalyticsPage() {
                 )}
               </div>
             )}
+          </div>
 
-            {/* Chart Window & Date Range Selector */}
-            {rawTrends && rawTrends.labels.length > 0 && (
-              <ChartWindowBar
-                windowMode={windowMode}
-                onChangeMode={setWindowMode}
-                customStart={customStart}
-                customEnd={customEnd}
-                onChangeStart={setCustomStart}
-                onChangeEnd={setCustomEnd}
-                totalMatches={rawTrends.labels.length}
-                shownMatches={slicedTrends?.labels.length ?? 0}
-                hasDates={Boolean(rawTrends.dates && rawTrends.dates.some(Boolean))}
+          {/* SECTION 4 — INTEGRATED AGENT PERFORMANCE ANALYSIS */}
+          <AgentPerformanceAnalysis
+            characterAnalytics={analytics.character_analytics}
+            agentIntelligence={analytics.performance_intelligence?.agent_intelligence}
+          />
+
+          {/* SECTION 5 — REMAINING ANALYTICS AND INSIGHTS */}
+          <div data-testid="remaining-analytics-section" style={{ display: "grid", gap: "12px" }}>
+            {analytics.performance_intelligence?.map_intelligence?.available && (
+              <CollapsibleDataTable
+                title="MAP ANALYTICS"
+                rows={analytics.performance_intelligence.map_intelligence.maps}
+                columns={[
+                  { key: "map", label: "Map" },
+                  { key: "matches", label: "Matches", numeric: true },
+                  { key: "wins", label: "Wins", numeric: true },
+                  { key: "win_rate", label: "Win %", numeric: true },
+                  { key: "avg_kd", label: "Avg K/D", numeric: true },
+                  { key: "avg_acs", label: "Avg ACS", numeric: true },
+                  { key: "avg_damage", label: "Avg Damage", numeric: true },
+                ]}
+                summary={`${analytics.performance_intelligence.map_intelligence.maps.length} maps analysed · Best: ${bestMapDetail?.map ?? "—"}`}
+                defaultOpen={false}
+                pageSizeDefault={25}
               />
             )}
 
-            {/* Primary Statistical Line Graphs & Statistical Distributions (Zero Bar Charts) */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "12px" }}>
-              {kdLineOption && (
-                <div className="fm-panel" style={{ padding: "14px 16px" }}>
-                  <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
-                    K/D PROGRESSION OVER MATCHES
-                  </div>
-                  <EChart option={kdLineOption} height={255} ariaLabel="Match K/D progression line chart" />
+            {(analytics.performance_intelligence?.consistency?.available ||
+              (analytics.insights && analytics.insights.length > 0)) && (
+              <section className="fm-panel" style={{ padding: "16px 18px", display: "grid", gap: "12px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                  <span className="mono" style={{ fontSize: "11px", color: "var(--game-primary)" }}>
+                    STATISTICAL CONSISTENCY &amp; PERFORMANCE INTELLIGENCE SUMMARY
+                  </span>
+                  <Link to="/app/intelligence" className="mono" style={{ fontSize: "11px", color: "var(--game-hover)" }}>
+                    Open Deep Performance Intelligence →
+                  </Link>
                 </div>
-              )}
-              {winRateLineOption && (
-                <div className="fm-panel" style={{ padding: "14px 16px" }}>
-                  <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
-                    ROLLING WIN RATE % PROGRESSION
-                  </div>
-                  <EChart option={winRateLineOption} height={255} ariaLabel="Rolling win rate line chart" />
-                </div>
-              )}
-              {killsDeathsLineOption && (
-                <div className="fm-panel" style={{ padding: "14px 16px" }}>
-                  <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
-                    KILLS &amp; DEATHS PROGRESSION OVER MATCHES
-                  </div>
-                  <EChart option={killsDeathsLineOption} height={255} ariaLabel="Kills and deaths progression line chart" />
-                </div>
-              )}
-              {combatTrendOption && (
-                <div className="fm-panel" style={{ padding: "14px 16px" }}>
-                  <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
-                    DAMAGE &amp; HEADSHOT % PROGRESSION
-                  </div>
-                  <EChart option={combatTrendOption} height={255} ariaLabel="Damage and headshot progression line chart" />
-                </div>
-              )}
-              {kdDistributionOption && (
-                <div className="fm-panel" style={{ padding: "14px 16px" }}>
-                  <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
-                    K/D FREQUENCY DISTRIBUTION CURVE
-                  </div>
-                  <EChart option={kdDistributionOption} height={240} ariaLabel="K/D frequency distribution curve" />
-                </div>
-              )}
-              {scatterDamageKdOption && (
-                <div className="fm-panel" style={{ padding: "14px 16px" }}>
-                  <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
-                    DAMAGE DEALT VS K/D CORRELATION (SCATTER)
-                  </div>
-                  <EChart option={scatterDamageKdOption} height={240} ariaLabel="Damage versus K/D scatter correlation plot" />
-                </div>
-              )}
-            </div>
 
-            {mapProfileLineOption && (
-              <div className="fm-panel" style={{ padding: "14px 16px" }}>
-                <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
-                  MAP WIN RATE % &amp; K/D PROFILE (CONNECTED-DOT CATEGORICAL COMPARISON)
+                {analytics.performance_intelligence?.consistency?.available && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "8px" }}>
+                    <div className="fm-panel-elevated" style={{ padding: "10px 12px" }}>
+                      <div className="mono" style={{ fontSize: "10px", color: "var(--text-muted)" }}>K/D STD DEV (σ)</div>
+                      <div className="mono" style={{ fontSize: "15px", fontWeight: 700 }}>
+                        {analytics.performance_intelligence.consistency.kd_std_dev?.toFixed(2) ?? "—"}
+                      </div>
+                    </div>
+                    <div className="fm-panel-elevated" style={{ padding: "10px 12px" }}>
+                      <div className="mono" style={{ fontSize: "10px", color: "var(--text-muted)" }}>CV VOLATILITY</div>
+                      <div className="mono" style={{ fontSize: "15px", fontWeight: 700 }}>
+                        {analytics.performance_intelligence.consistency.coefficient_of_variation_pct != null
+                          ? `${analytics.performance_intelligence.consistency.coefficient_of_variation_pct}%`
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="fm-panel-elevated" style={{ padding: "10px 12px" }}>
+                      <div className="mono" style={{ fontSize: "10px", color: "var(--text-muted)" }}>RECENT WINDOW K/D</div>
+                      <div className="mono" style={{ fontSize: "15px", fontWeight: 700 }}>
+                        {analytics.performance_intelligence.consistency.recent_kd_mean?.toFixed(2) ?? "—"}
+                      </div>
+                    </div>
+                    <div className="fm-panel-elevated" style={{ padding: "10px 12px" }}>
+                      <div className="mono" style={{ fontSize: "10px", color: "var(--text-muted)" }}>OUTLIER MATCHES</div>
+                      <div className="mono" style={{ fontSize: "15px", fontWeight: 700 }}>
+                        {analytics.performance_intelligence.consistency.unique_outlier_matches ?? 0}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {analytics.performance_intelligence?.intelligence_insights &&
+                  analytics.performance_intelligence.intelligence_insights.length > 0 && (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "8px" }}>
+                      {analytics.performance_intelligence.intelligence_insights.map((ins, i) => (
+                        <div key={i} className="fm-panel-elevated" style={{ padding: "10px 12px", display: "grid", gap: "4px" }}>
+                          <div className="mono" style={{ fontSize: "10px", color: "var(--game-primary)" }}>
+                            {ins.category} · n = {ins.sample_size}
+                          </div>
+                          <div style={{ fontSize: "13px", fontWeight: 600 }}>{ins.headline}</div>
+                          <div style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>{ins.evidence}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+              </section>
+            )}
+          </div>
+
+          {/* SECTION 6 — MATCH HISTORY */}
+          <div data-testid="match-history-section" style={{ display: "grid", gap: "12px" }}>
+            {inspectedMatch && (
+              <section
+                data-testid="match-inspector-panel"
+                className="fm-panel"
+                style={{
+                  padding: "16px 18px",
+                  borderLeft: "3px solid var(--game-primary)",
+                  display: "grid",
+                  gap: "10px",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                  <div>
+                    <div className="mono" style={{ fontSize: "10.5px", color: "var(--game-primary)" }}>
+                      MATCH INSPECTOR // {String(inspectedMatch.match_id ?? "MATCH")}
+                    </div>
+                    <div className="display-font" style={{ fontSize: "17px", fontWeight: 700, marginTop: "2px" }}>
+                      {String(inspectedMatch.map_name ?? "Unknown Map")} · {String(inspectedMatch.agent ?? "Agent")} ·{" "}
+                      {String(inspectedMatch.match_result ?? "—")}
+                    </div>
+                  </div>
+                  <button type="button" className="fm-btn" onClick={() => setInspectedMatch(null)} style={{ fontSize: "11px", padding: "4px 10px" }}>
+                    <X size={12} /> Close Inspector
+                  </button>
                 </div>
-                <EChart option={mapProfileLineOption} height={235} ariaLabel="Map win rate and K/D connected-dot chart" />
-              </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "8px" }}>
+                  <div className="fm-panel-elevated" style={{ padding: "8px 10px" }}>
+                    <div className="mono" style={{ fontSize: "9.5px", color: "var(--text-muted)" }}>DATE</div>
+                    <div className="mono" style={{ fontSize: "13px", fontWeight: 700 }}>{String(inspectedMatch.match_date ?? "—")}</div>
+                  </div>
+                  <div className="fm-panel-elevated" style={{ padding: "8px 10px" }}>
+                    <div className="mono" style={{ fontSize: "9.5px", color: "var(--text-muted)" }}>K / D / A</div>
+                    <div className="mono" style={{ fontSize: "13px", fontWeight: 700 }}>
+                      {String(inspectedMatch.kills ?? "—")}/{String(inspectedMatch.deaths ?? "—")}/{String(inspectedMatch.assists ?? "—")}
+                    </div>
+                  </div>
+                  <div className="fm-panel-elevated" style={{ padding: "8px 10px" }}>
+                    <div className="mono" style={{ fontSize: "9.5px", color: "var(--text-muted)" }}>K/D · ACS</div>
+                    <div className="mono" style={{ fontSize: "13px", fontWeight: 700 }}>
+                      {String(inspectedMatch.kd_ratio ?? "—")} · {String(inspectedMatch.acs ?? "—")}
+                    </div>
+                  </div>
+                  <div className="fm-panel-elevated" style={{ padding: "8px 10px" }}>
+                    <div className="mono" style={{ fontSize: "9.5px", color: "var(--text-muted)" }}>DAMAGE · HS%</div>
+                    <div className="mono" style={{ fontSize: "13px", fontWeight: 700 }}>
+                      {String(inspectedMatch.damage_dealt ?? "—")} ·{" "}
+                      {inspectedMatch.headshot_rate != null ? `${inspectedMatch.headshot_rate}%` : "—"}
+                    </div>
+                  </div>
+                  <div className="fm-panel-elevated" style={{ padding: "8px 10px" }}>
+                    <div className="mono" style={{ fontSize: "9.5px", color: "var(--text-muted)" }}>FK / FD · ROUNDS</div>
+                    <div className="mono" style={{ fontSize: "13px", fontWeight: 700 }}>
+                      {String(inspectedMatch.first_kills ?? "—")}/{String(inspectedMatch.first_deaths ?? "—")} ·{" "}
+                      {String(inspectedMatch.rounds_played ?? "—")}R
+                    </div>
+                  </div>
+                  <div className="fm-panel-elevated" style={{ padding: "8px 10px" }}>
+                    <div className="mono" style={{ fontSize: "9.5px", color: "var(--text-muted)" }}>DURATION</div>
+                    <div className="mono" style={{ fontSize: "13px", fontWeight: 700 }}>
+                      {inspectedMatch.match_duration != null ? `${inspectedMatch.match_duration}m` : "—"}
+                    </div>
+                  </div>
+                </div>
+              </section>
             )}
 
-            {/* Collapsible Paginated Match History Table */}
             {analytics.charts.matches && analytics.charts.matches.length > 0 && (
               <CollapsibleDataTable
                 title="MATCH HISTORY"
                 rows={analytics.charts.matches}
                 totalCount={analytics.charts.total_match_rows ?? analytics.charts.matches.length}
-                summary={`Overall K/D ${ps.kd_ratio ?? "N/A"} · Win Rate ${ps.win_rate != null ? `${ps.win_rate}%` : "N/A"} · ${analytics.charts.matches.length} searchable & sortable rows ready`}
+                summary={`Overall K/D ${ps.kd_ratio ?? "N/A"} · Win Rate ${ps.win_rate != null ? `${ps.win_rate}%` : "N/A"} · Click any row to inspect individual match details`}
                 defaultOpen={false}
                 pageSizeDefault={25}
+                onRowClick={(row) => setInspectedMatch(row)}
                 rightExtra={
                   <Link to="/app/intelligence" className="mono" style={{ fontSize: "11px", color: "var(--game-hover)" }}>
                     Open Deep Performance Intelligence →
@@ -1246,9 +1481,9 @@ export default function PersonalAnalyticsPage() {
               />
             )}
           </div>
-        </TelemetrySplitLayout>
+        </div>
       ) : (
-        <div className="fm-panel" style={{ padding: "26px", display: "grid", gap: "8px" }}>
+        <div className="fm-panel" style={{ padding: "26px", display: "grid", gap: "10px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "var(--game-primary)" }}>
             <Activity size={17} />
             <span className="mono" style={{ fontSize: "11px" }}>WAITING FOR STANDARDISED DATASET</span>
@@ -1257,9 +1492,24 @@ export default function PersonalAnalyticsPage() {
             Upload a VALORANT CSV or XLSX file above to begin.
           </div>
           <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)", maxWidth: "62ch" }}>
-            No synthetic or placeholder matches are preloaded. All KPIs, progression graphs, agent
-            statistics, map win rates, and insights calculate live strictly from your uploaded records.
+            No synthetic or placeholder matches are preloaded automatically. All KPIs, progression
+            graphs, agent statistics, map win rates, and insights calculate live strictly from your
+            uploaded records — or choose Demo Mode below to explore with synthetic match history.
           </p>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", paddingTop: "6px", borderTop: "1px solid var(--border-subtle)" }}>
+            <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-primary)" }}>
+              Don&apos;t have a dataset? Explore with Demo Data.
+            </span>
+            <button
+              type="button"
+              data-testid="empty-explore-demo-btn"
+              className="fm-btn fm-btn-primary"
+              disabled={uploading || demoLoading}
+              onClick={() => void handleExploreDemo()}
+            >
+              <Sparkles size={14} /> {demoLoading ? "Loading Demo..." : "EXPLORE DEMO DATA"}
+            </button>
+          </div>
         </div>
       )}
     </div>

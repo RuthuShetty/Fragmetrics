@@ -270,6 +270,10 @@ export function fetchDatasetState(datasetId: string): Promise<DatasetSessionStat
   return apiRequest<DatasetSessionState>(`/api/datasets/${datasetId}`);
 }
 
+export function loadDemoDataset(): Promise<DatasetSessionState> {
+  return apiRequest<DatasetSessionState>("/api/datasets/demo", { method: "POST" });
+}
+
 export function deleteDatasetSession(datasetId: string): Promise<{ deleted: boolean; dataset_id: string }> {
   return apiRequest(`/api/datasets/${datasetId}`, { method: "DELETE" });
 }

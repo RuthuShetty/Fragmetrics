@@ -227,7 +227,7 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.locator('input[type="file"]').setInputFiles("e2e/fixtures/valorant_matches.csv");
     await expect(page.getByText(/DATASET INSPECTION \/\/ valorant_matches\.csv/i)).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: /Confirm Mappings & Run Analytics/i }).click();
-    await expect(page.getByText("AVERAGE K/D")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("AVERAGE K/D", { exact: true })).toBeVisible({ timeout: 15000 });
 
     // Navigate to Settings
     await page.getByRole("link", { name: "Settings" }).click();
@@ -316,7 +316,7 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.locator('input[type="file"]').setInputFiles("e2e/fixtures/valorant_matches.csv");
     await expect(page.getByText(/DATASET INSPECTION \/\/ valorant_matches\.csv/i)).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: /Confirm Mappings & Run Analytics/i }).click();
-    await expect(page.getByText("AVERAGE K/D")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("AVERAGE K/D", { exact: true })).toBeVisible({ timeout: 15000 });
 
     const pagesToCheck: Array<{ nav: string; shot: string; extraCheck?: () => Promise<void> }> = [
       { nav: "Personal Analytics", shot: "../docs/screenshots/v7_personal_analytics.png" },
@@ -361,7 +361,7 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     expect(consoleErrors).toEqual([]);
   });
 
-  test("4. Draggable Agent Telemetry Panel, Verified-Agent Registry Guard, Window Filters & Collapsible Outliers", async ({
+  test("4. Full-Width Graphs-First Dashboard, Integrated Agent Performance Analysis, Verified-Agent Registry Guard, Window Filters & Collapsible Outliers", async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -378,33 +378,51 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.locator('input[type="file"]').setInputFiles("e2e/fixtures/valorant_large_outliers.csv");
     await expect(page.getByText(/DATASET INSPECTION \/\/ valorant_large_outliers\.csv/i)).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: /Confirm Mappings & Run Analytics/i }).click();
-    await expect(page.getByText("AVERAGE K/D")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("AVERAGE K/D", { exact: true })).toBeVisible({ timeout: 15000 });
 
-    // Confirm zero decorative progress bars exist anywhere
+    // Confirm zero decorative progress bars and zero right-side Agent Telemetry sidebar / resize handle
     expect(await page.locator(".char-bar-track, .fm-progress-track").count()).toBe(0);
+    await expect(page.getByTestId("agent-telemetry-panel")).toHaveCount(0);
+    await expect(page.getByTestId("agent-telemetry-resizer")).toHaveCount(0);
 
-    // Agent Telemetry shows verified agents (Jett/Clove/Omen/Sova) & flags excluded tournament entry
-    const telemetry = page.getByTestId("agent-telemetry-panel");
-    await expect(telemetry).toBeVisible();
+    // Dashboard uses full available width (> 1300px on 1520px viewport)
+    const dashboard = page.getByTestId("personal-analytics-dashboard");
+    const dashBox = await dashboard.boundingBox();
+    expect(dashBox).toBeTruthy();
+    expect(dashBox!.width).toBeGreaterThan(1300);
+
+    // Verify exact vertical order: Filters -> Graphs (each full-width stacked 1 per row) -> Summary Cards -> Agent Performance Analysis -> Remaining Analytics -> Match History
+    const filtersBox = await page.getByTestId("analytics-filters-bar").boundingBox();
+    const graphsBox = await page.getByTestId("personal-analytics-graphs").boundingBox();
+    const summaryBox = await page.getByTestId("analytics-summary-cards").boundingBox();
+    const agentSection = page.getByTestId("agent-performance-analysis");
+    const agentBox = await agentSection.boundingBox();
+    const remainingBox = await page.getByTestId("remaining-analytics-section").boundingBox();
+    const matchBox = await page.getByTestId("match-history-section").boundingBox();
+
+    expect(filtersBox!.y).toBeLessThan(graphsBox!.y);
+    expect(graphsBox!.y).toBeLessThan(summaryBox!.y);
+    expect(summaryBox!.y).toBeLessThan(agentBox!.y);
+    expect(agentBox!.y).toBeLessThan(remainingBox!.y);
+    expect(remainingBox!.y).toBeLessThan(matchBox!.y);
+
+    // Every graph occupies its own full-width row (no side-by-side graphs)
+    const chartRows = page.locator('[data-testid="fullwidth-chart-row"]');
+    const chartCount = await chartRows.count();
+    expect(chartCount).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < chartCount; i++) {
+      const box = await chartRows.nth(i).boundingBox();
+      expect(box!.width).toBeGreaterThan(dashBox!.width * 0.92);
+      if (i > 0) {
+        const prev = await chartRows.nth(i - 1).boundingBox();
+        expect(box!.y).toBeGreaterThan(prev!.y + prev!.height - 2);
+      }
+    }
+
+    // Integrated Agent Performance Analysis shows verified agents & flags excluded tournament entry
+    await expect(agentSection).toBeVisible();
     await expect(page.getByTestId("agent-telemetry-warning")).toContainText(/Excluded 1 non-agent entry/i);
-    await expect(telemetry.locator(".char-top-card")).not.toContainText("Kickoff");
-
-    // Drag left-edge resize handle smoothly to expand Agent Telemetry width & confirm persistence across routes
-    const resizer = page.getByTestId("agent-telemetry-resizer");
-    const boxBefore = await telemetry.boundingBox();
-    const handleBox = await resizer.boundingBox();
-    expect(boxBefore).toBeTruthy();
-    expect(handleBox).toBeTruthy();
-
-    const startX = handleBox!.x + handleBox!.width / 2;
-    const startY = handleBox!.y + handleBox!.height / 2;
-    await page.mouse.move(startX, startY);
-    await page.mouse.down();
-    await page.mouse.move(startX - 140, startY, { steps: 8 });
-    await page.mouse.up();
-
-    const boxAfter = await telemetry.boundingBox();
-    expect(boxAfter!.width).toBeGreaterThan(boxBefore!.width + 80);
+    await expect(agentSection).not.toContainText("MOST PLAYED AGENTVCT Kickoff");
 
     // Chart window selector filters match trend counts dynamically
     await page.getByRole("button", { name: "Last 10", exact: true }).click();
@@ -422,6 +440,17 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
 
     await page.screenshot({ path: "../docs/screenshots/v9_personal_analytics.png" });
 
+    // Responsive check on tablet (768px) and mobile (390px) -> zero horizontal overflow
+    for (const vp of [
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      const overflowPx = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflowPx).toBeLessThanOrEqual(2);
+    }
+    await page.setViewportSize({ width: 1520, height: 920 });
+
     // Performance Intelligence: Statistical Outliers starts collapsed, groups match 542195 cleanly
     await page.getByRole("link", { name: "Performance Intelligence", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/intelligence/);
@@ -435,12 +464,6 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await expect(outlierSection.getByRole("searchbox")).toBeVisible();
 
     await page.screenshot({ path: "../docs/screenshots/v9_intelligence.png" });
-
-    // Return to Personal Analytics and confirm resized Agent Telemetry width persisted via localStorage
-    await page.getByRole("link", { name: "Personal Analytics", exact: true }).click();
-    await expect(telemetry).toBeVisible();
-    const boxPersisted = await telemetry.boundingBox();
-    expect(Math.abs(boxPersisted!.width - boxAfter!.width)).toBeLessThanOrEqual(4);
 
     expect(consoleErrors).toEqual([]);
   });
@@ -612,5 +635,86 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
         { cwd: backendDir }
       );
     }
+  });
+
+  test("6. Interactive Demo Mode: Synthetic ETL Execution, Analytics, Match Inspector, Reload Isolation & Real CSV Transition", async ({
+    page,
+  }) => {
+    await page.goto("/login");
+    await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
+    await expect(page).toHaveURL(/\/app\/personal-analytics/);
+
+    // 1 & 2. Guest without dataset sees Demo prompt & EXPLORE DEMO DATA
+    await expect(page.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toBeVisible();
+    await page.getByTestId("empty-explore-demo-btn").click();
+
+    // 3, 4 & 5. Demo loads via backend ETL -> label visible, Overview KPIs, Match History, Agent & Map Analytics populate
+    await expect(page.getByTestId("demo-mode-badge")).toHaveText(/DEMO MODE — SYNTHETIC DATA/i, { timeout: 15000 });
+    await expect(page.getByText(/AVERAGE ACS/i)).toBeVisible();
+    await expect(page.getByText("AVERAGE K/D", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("agent-performance-analysis")).toBeVisible();
+    await expect(page.getByText(/AGENT ANALYTICS/i)).toBeVisible();
+    await expect(page.getByText(/MAP ANALYTICS/i)).toBeVisible();
+
+    // Inspect an individual agent in AGENT PERFORMANCE ANALYSIS
+    const agentPanel = page.getByTestId("agent-performance-analysis");
+    await agentPanel.getByRole("button", { name: /^Jett \(/i }).click();
+    await expect(agentPanel).toContainText(/JETT — PERFORMANCE & ACS PROGRESSION ACROSS MATCHES/i);
+
+    // Open Match History & click first match row -> individual Match Inspector opens
+    const matchHistorySection = page.locator("section.fm-collapsible-card", { hasText: "MATCH HISTORY" });
+    await matchHistorySection.getByRole("button", { name: /VIEW ALL RECORDS/i }).click();
+    await matchHistorySection.locator("tbody tr").first().click();
+    await expect(page.getByTestId("match-inspector-panel")).toBeVisible();
+    await expect(page.getByTestId("match-inspector-panel")).toContainText("FM-DEMO-");
+
+    // 7. Navigate to Data Engineering Pipeline -> all 9 ETL stages populated with Demo source
+    await page.getByRole("link", { name: "Data Engineering Pipeline", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/pipeline/);
+    await expect(page.getByTestId("demo-mode-badge")).toBeVisible();
+    await expect(page.getByText(/Demo Data \(Synthetic · Non-Persistent\)/i)).toBeVisible();
+    for (const stage of ["UPLOAD", "EXTRACT", "PROFILE", "VALIDATE", "CLEAN", "TRANSFORM", "STANDARDISE", "LOAD", "ANALYSE"]) {
+      await expect(page.getByRole("button", { name: new RegExp(`\\b${stage}\\b.*completed`, "i") })).toBeVisible();
+    }
+
+    // 6. Navigate to Performance Intelligence -> charts, Agent/Map stats, & Statistical Outliers render cleanly
+    await page.getByRole("link", { name: "Performance Intelligence", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/intelligence/);
+    await expect(page.getByTestId("demo-mode-badge")).toBeVisible();
+    await expect(page.getByTestId("statistical-outliers-section")).toBeVisible();
+
+    // 10. Refreshing browser never converts demo data into a personal dataset
+    await page.reload();
+    await expect(page.getByTestId("demo-mode-badge")).toHaveCount(0);
+    await page.getByRole("link", { name: "Personal Analytics", exact: true }).click();
+    await expect(page.getByText(/SESSION DATASETS/i)).toHaveCount(0);
+
+    // 8. Enter Demo Mode then click EXIT DEMO MODE -> returns cleanly to empty upload state
+    await page.getByTestId("empty-explore-demo-btn").click();
+    await expect(page.getByTestId("demo-mode-badge")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("exit-demo-mode-btn").click();
+    await expect(page.getByTestId("demo-mode-badge")).toHaveCount(0);
+    await expect(page.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toBeVisible();
+
+    // 9. Enter Demo Mode then upload real CSV -> transitions to real data without mixing FM-DEMO records
+    await page.getByTestId("empty-explore-demo-btn").click();
+    await expect(page.getByTestId("demo-mode-badge")).toBeVisible({ timeout: 15000 });
+
+    const realCsv = [
+      "match_id,match_date,map,agent,match_result,kills,deaths,assists,damage_dealt,headshots,shots_hit,acs,match_duration",
+      "REAL-101,2026-12-20,Ascent,Omen,Win,24,11,9,3210,12,48,295,38",
+      "REAL-102,2026-12-21,Bind,Clove,Loss,16,15,6,2280,8,34,210,35",
+    ].join("\n");
+    const fileInput = page.locator('input[type="file"]');
+    await fileInput.setInputFiles({
+      name: "real_matches.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(realCsv, "utf-8"),
+    });
+    await expect(page.getByTestId("demo-mode-badge")).toHaveCount(0, { timeout: 10000 });
+    await expect(page.getByText(/DATASET INSPECTION \/\/ real_matches\.csv/i)).toBeVisible();
+    await page.getByRole("button", { name: /Confirm Mappings & Run Analytics/i }).click();
+    await expect(page.getByText(/2 matches \(1W \/ 1L\)/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("FM-DEMO-001")).toHaveCount(0);
   });
 });

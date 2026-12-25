@@ -22,9 +22,15 @@ html {
 .fm-page {
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   animation: fmFadeIn 160ms ease-out;
+}
+
+.fm-page > * {
+  min-width: 0;
 }
 
 /* Smooth non-repeating IntersectionObserver reveal for stacked internal sections */

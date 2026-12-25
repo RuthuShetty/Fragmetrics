@@ -1,6 +1,13 @@
 .dash-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+  min-width: 0;
+  width: 100%;
+}
+
+.dash-grid > * {
+  min-width: 0;
 }
 
 .dash-header {
@@ -17,10 +24,10 @@
   gap: 12px;
 }
 
-/* SABR-inspired 3x2 compact Key Statistics grid with hairline 1px dividers */
+/* Compact responsive Key Statistics grid with hairline 1px dividers */
 .kpi-matrix {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   background: var(--border-subtle);
   gap: 1px;
   border: 1px solid var(--border-subtle);

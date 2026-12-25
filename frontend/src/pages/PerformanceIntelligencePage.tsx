@@ -26,7 +26,8 @@ import {
   sliceTrendsByWindow,
   type ChartWindowMode,
 } from "../theme/echartsTheme";
-import { downloadDatasetExport, queryDatasetAnalytics } from "../services/api";
+import { deleteDatasetSession, downloadDatasetExport, queryDatasetAnalytics } from "../services/api";
+import { DemoModeBadge } from "../components/DemoModeBadge";
 import { EChart } from "../components/EChart";
 import { GameLogo } from "../components/GameEmblem";
 import { CollapsibleDataTable, CollapsibleSection } from "../components/CollapsibleDataSection";
@@ -40,7 +41,7 @@ function fmtNum(v: number | null | undefined, digits = 2): string {
 }
 
 export default function PerformanceIntelligencePage() {
-  const { session, analytics, setAnalytics, createRequestSignal, isCurrentRequest } = useDataset();
+  const { session, analytics, isDemoMode, setAnalytics, exitDemoMode, createRequestSignal, isCurrentRequest } = useDataset();
   const { gameId, accentId, resolvedTheme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
@@ -441,9 +442,21 @@ export default function PerformanceIntelligencePage() {
             <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
               <GameLogo gameId="valorant" size={24} />
               <div>
-                <h1 className="display-font" style={{ margin: 0, fontSize: "20px", letterSpacing: "0.06em" }}>
-                  PERFORMANCE INTELLIGENCE
-                </h1>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                  <h1 className="display-font" style={{ margin: 0, fontSize: "20px", letterSpacing: "0.06em" }}>
+                    PERFORMANCE INTELLIGENCE
+                  </h1>
+                  {isDemoMode && (
+                    <DemoModeBadge
+                      onExit={() => {
+                        const demoId = session?.dataset_id;
+                        exitDemoMode("valorant");
+                        if (demoId) void deleteDatasetSession(demoId).catch(() => undefined);
+                      }}
+                      compact
+                    />
+                  )}
+                </div>
                 <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)" }}>
                   {session.filename} · {summary ? `${summary.total_matches ?? 0} analysed rows` : "computing metrics"}
                 </div>
@@ -527,9 +540,13 @@ export default function PerformanceIntelligencePage() {
                   <div className="kpi-sub">{summary.total_assists ?? 0} assists</div>
                 </div>
                 <div className="kpi-cell">
-                  <div className="kpi-label">Avg Kills</div>
-                  <div className="kpi-value">{fmtNum(summary.avg_kills, 1)}</div>
-                  <div className="kpi-sub">Per match observation</div>
+                  <div className="kpi-label">Avg ACS</div>
+                  <div className="kpi-value" style={{ color: "var(--game-hover)" }}>
+                    {summary.avg_acs !== null && summary.avg_acs !== undefined ? fmtNum(summary.avg_acs, 1) : "—"}
+                  </div>
+                  <div className="kpi-sub">
+                    Avg Kills: {fmtNum(summary.avg_kills, 1)}
+                  </div>
                 </div>
                 <div className="kpi-cell">
                   <div className="kpi-label">Avg Damage</div>
@@ -949,6 +966,7 @@ export default function PerformanceIntelligencePage() {
                           { key: "usage_pct", label: "Usage %", numeric: true },
                           { key: "win_rate", label: "Win %", numeric: true },
                           { key: "avg_kd", label: "Avg K/D", numeric: true },
+                          { key: "avg_acs", label: "Avg ACS", numeric: true },
                           { key: "kd_std", label: "K/D σ", numeric: true },
                         ]}
                         summary={
@@ -1030,6 +1048,7 @@ export default function PerformanceIntelligencePage() {
                           { key: "wins", label: "Wins", numeric: true },
                           { key: "win_rate", label: "Win %", numeric: true },
                           { key: "avg_kd", label: "Avg K/D", numeric: true },
+                          { key: "avg_acs", label: "Avg ACS", numeric: true },
                           { key: "avg_damage", label: "Avg Damage", numeric: true },
                         ]}
                         summary={

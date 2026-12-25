@@ -293,11 +293,40 @@ def _build_charts(df: pd.DataFrame, game_id: str) -> Dict[str, Any]:
         charts["teams"] = t_rows[:100]
 
     # 7. Match list (up to 2500 rows for full client pagination without silent 25-row loss)
-    match_cols = [c for c in ["match_id", "match_date", "map_name", "game_mode", "match_result", "player_name", "team_name", "kills", "deaths", "assists", "damage_dealt", "match_duration"] if c in df.columns]
+    match_cols = [
+        c
+        for c in [
+            "match_id",
+            "match_date",
+            "map_name",
+            "agent",
+            "game_mode",
+            "match_result",
+            "player_name",
+            "team_name",
+            "kills",
+            "deaths",
+            "assists",
+            "rating",
+            "damage_dealt",
+            "headshot_rate",
+            "rounds_played",
+            "first_kills",
+            "first_deaths",
+            "match_duration",
+        ]
+        if c in df.columns
+    ]
     if match_cols:
         sample = df[match_cols].head(2500).copy()
         if "match_date" in sample.columns:
             sample["match_date"] = sample["match_date"].dt.strftime("%Y-%m-%d")
+        if "kills" in sample.columns and "deaths" in sample.columns:
+            k_ser = pd.to_numeric(sample["kills"], errors="coerce")
+            d_ser = pd.to_numeric(sample["deaths"], errors="coerce")
+            sample["kd_ratio"] = np.where(d_ser > 0, (k_ser / d_ser).round(2), np.where(k_ser.notna() & (d_ser == 0), k_ser, np.nan))
+        if "rating" in sample.columns:
+            sample = sample.rename(columns={"rating": "acs"})
         charts["matches"] = sample.where(pd.notna(sample), None).to_dict(orient="records")
         charts["total_match_rows"] = int(len(df))
 
@@ -503,6 +532,7 @@ def _build_performance_intelligence(
     ordered["_deaths"] = pd.to_numeric(ordered["deaths"], errors="coerce") if "deaths" in ordered.columns else np.nan
     ordered["_assists"] = pd.to_numeric(ordered["assists"], errors="coerce") if "assists" in ordered.columns else np.nan
     ordered["_dmg"] = pd.to_numeric(ordered["damage_dealt"], errors="coerce") if "damage_dealt" in ordered.columns else np.nan
+    ordered["_acs"] = pd.to_numeric(ordered["rating"], errors="coerce") if "rating" in ordered.columns else np.nan
     hs_ser = _compute_hs_series(ordered, headshot_denominator)
     ordered["_hs"] = hs_ser if hs_ser is not None else np.nan
 
@@ -537,6 +567,7 @@ def _build_performance_intelligence(
     overall_kda = round((tot_k + tot_a) / tot_d, 2) if (tot_k is not None and tot_a is not None and tot_d and tot_d > 0) else None
     avg_kills = round(float(ordered["_kills"].dropna().mean()), 2) if ordered["_kills"].notna().any() else None
     avg_dmg = round(float(ordered["_dmg"].dropna().mean()), 1) if ordered["_dmg"].notna().any() else None
+    avg_acs = round(float(ordered["_acs"].dropna().mean()), 1) if ordered["_acs"].notna().any() else None
     avg_hs = round(float(ordered["_hs"].dropna().mean()), 1) if ordered["_hs"].notna().any() else None
 
     # Best and worst match by K/D (or Kills fallback)
@@ -669,9 +700,34 @@ def _build_performance_intelligence(
             a_sum = float(grp["_assists"].dropna().sum())
             ag_kd = round(k_sum / d_sum, 2) if d_sum > 0 else None
             ag_kda = round((k_sum + a_sum) / d_sum, 2) if (d_sum > 0 and grp["_assists"].notna().any()) else None
+            ag_kills = round(float(grp["_kills"].dropna().mean()), 1) if grp["_kills"].notna().any() else None
+            ag_deaths = round(float(grp["_deaths"].dropna().mean()), 1) if grp["_deaths"].notna().any() else None
             ag_dmg = round(float(grp["_dmg"].dropna().mean()), 1) if grp["_dmg"].notna().any() else None
+            ag_acs = round(float(grp["_acs"].dropna().mean()), 1) if grp["_acs"].notna().any() else None
             ag_std = round(float(grp["_kd"].dropna().std(ddof=1)), 2) if grp["_kd"].dropna().shape[0] >= 2 else None
             ag_meta = char_meta_map.get(canon_name.strip().lower(), {})
+
+            # Chronological match trend points for this agent (strictly from real/demo observations)
+            ag_points: List[Dict[str, Any]] = []
+            for p_idx, (_, pr) in enumerate(grp.iterrows()):
+                dt_v = pr.get("match_date")
+                dt_s = dt_v.strftime("%Y-%m-%d") if isinstance(dt_v, pd.Timestamp) and pd.notna(dt_v) else None
+                mid_s = None if pd.isna(pr.get("match_id")) else str(pr.get("match_id"))
+                lbl_s = f"M{p_idx + 1} ({dt_s[5:]})" if dt_s else (mid_s or f"M{p_idx + 1}")
+                ag_points.append(
+                    {
+                        "label": lbl_s,
+                        "date": dt_s,
+                        "match_id": mid_s,
+                        "map": None if pd.isna(pr.get("map_name")) else str(pr.get("map_name")),
+                        "result": None if pd.isna(pr.get("match_result")) else str(pr.get("match_result")),
+                        "kd": None if pd.isna(pr.get("_kd")) else round(float(pr["_kd"]), 2),
+                        "acs": None if pd.isna(pr.get("_acs")) else round(float(pr["_acs"]), 1),
+                        "kills": None if pd.isna(pr.get("_kills")) else int(pr["_kills"]),
+                        "deaths": None if pd.isna(pr.get("_deaths")) else int(pr["_deaths"]),
+                    }
+                )
+
             agent_rows.append(
                 {
                     "agent": canon_name,
@@ -683,8 +739,12 @@ def _build_performance_intelligence(
                     "win_rate": ag_wr,
                     "avg_kd": ag_kd,
                     "avg_kda": ag_kda,
+                    "avg_acs": ag_acs,
+                    "avg_kills": ag_kills,
+                    "avg_deaths": ag_deaths,
                     "avg_damage": ag_dmg,
                     "kd_std": ag_std,
+                    "trend_points": ag_points[:120],
                 }
             )
         agent_rows.sort(key=lambda r: (r["matches"], r["avg_kd"] or 0), reverse=True)
@@ -734,6 +794,7 @@ def _build_performance_intelligence(
             m_kd = round(k_sum / d_sum, 2) if d_sum > 0 else None
             m_kills = round(float(grp["_kills"].dropna().mean()), 2) if grp["_kills"].notna().any() else None
             m_dmg = round(float(grp["_dmg"].dropna().mean()), 1) if grp["_dmg"].notna().any() else None
+            m_acs = round(float(grp["_acs"].dropna().mean()), 1) if grp["_acs"].notna().any() else None
             map_rows.append(
                 {
                     "map": str(m_name),
@@ -742,6 +803,7 @@ def _build_performance_intelligence(
                     "win_rate": m_wr,
                     "avg_kd": m_kd,
                     "avg_kills": m_kills,
+                    "avg_acs": m_acs,
                     "avg_damage": m_dmg,
                 }
             )
@@ -968,6 +1030,7 @@ def _build_performance_intelligence(
             "kda_ratio": overall_kda,
             "avg_kills": avg_kills,
             "avg_damage": avg_dmg,
+            "avg_acs": avg_acs,
             "headshot_pct": avg_hs,
             "best_match": best_match,
             "worst_match": worst_match,

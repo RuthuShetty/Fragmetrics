@@ -144,6 +144,7 @@ def run_initial_extract_profile_stages(record: DatasetRecord) -> Dict[str, Any]:
         "run_id": run_id,
         "dataset_id": record.dataset_id,
         "dataset_name": record.filename,
+        "source": record.source,
         "owner_key": record.owner_key,
         "started_at": record.uploaded_at,
         "completed_at": None,
@@ -306,11 +307,17 @@ def execute_etl_pipeline(
         )
     )
 
-    # LOAD into PostgreSQL (strictly honest if DATABASE_URL unconfigured)
+    # LOAD into PostgreSQL (strictly skipped for demo_data, honest if DATABASE_URL unconfigured)
     tl0 = time.perf_counter()
     sl0 = _now_iso()
-    pg_res = (
-        postgres_repo.save_etl_bundle(
+    if record.source == "demo_data":
+        pg_res = {
+            "persisted": False,
+            "reason": "demo_isolated",
+            "message": "Demo Mode isolated: synthetic dataset bypassed user PostgreSQL storage cleanly.",
+        }
+    elif persist_to_postgres:
+        pg_res = postgres_repo.save_etl_bundle(
             dataset_id=record.dataset_id,
             owner_key=record.owner_key,
             owner_email=record.owner_email,
@@ -338,9 +345,8 @@ def execute_etl_pipeline(
             },
             entities=entities,
         )
-        if persist_to_postgres
-        else {"persisted": False, "reason": "skipped", "message": "PostgreSQL save disabled for this run."}
-    )
+    else:
+        pg_res = {"persisted": False, "reason": "skipped", "message": "PostgreSQL save disabled for this run."}
     sl1 = _now_iso()
     l_ms = max(1, int((time.perf_counter() - tl0) * 1000))
     record.postgres_persisted = bool(pg_res.get("persisted"))
@@ -389,6 +395,7 @@ def execute_etl_pipeline(
         "run_id": run_id,
         "dataset_id": record.dataset_id,
         "dataset_name": record.filename,
+        "source": record.source,
         "owner_key": record.owner_key,
         "started_at": started_iso,
         "completed_at": completed_iso,

@@ -13,6 +13,8 @@ from app.core.game_profiles import SUPPORTED_GAME_IDS
 from app.core.roles import detect_unrecognised_roles, get_roles_for_game
 from app.core.store import DatasetRecord, dataset_store
 from app.db.postgres_repo import postgres_repo
+from app.services.analytics.engine import build_analytics_payload
+from app.services.demo.demo_generator import DEMO_FILENAME, build_demo_valorant_csv
 from app.services.etl.pipeline import execute_etl_pipeline, run_initial_extract_profile_stages
 from app.services.exports.exporter import (
     export_analytical_summary,
@@ -53,6 +55,7 @@ def _serialize_record(record: DatasetRecord) -> Dict[str, Any]:
         "dataset_id": record.dataset_id,
         "game_id": record.confirmed_game,
         "source": record.source,
+        "is_demo": record.source == "demo_data",
         "session_id": record.session_id,
         "owner_email": record.owner_email,
         "is_guest": record.is_guest,
@@ -200,6 +203,46 @@ def download_blank_template(game_id: str) -> Response:
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="fragmetrics_{gid}_template.csv"'},
     )
+
+
+@router.post("/demo")
+def create_demo_dataset(
+    session_token: Optional[str] = Depends(resolve_request_session),
+) -> dict:
+    """Generate and process synthetic VALORANT demo data through the full ETL pipeline.
+
+    Isolated from user-uploaded datasets and never written to user PostgreSQL tables.
+    """
+    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token)
+    raw_bytes = build_demo_valorant_csv()
+    df, sheets, chosen_sheet = read_uploaded_dataset(filename=DEMO_FILENAME, raw_bytes=raw_bytes)
+
+    record = dataset_store.create(
+        filename=DEMO_FILENAME,
+        file_size_bytes=len(raw_bytes),
+        raw_bytes=raw_bytes,
+        sheet_names=sheets,
+        selected_sheet=chosen_sheet,
+        raw_df=df,
+        owner_key=owner_key,
+        owner_email=owner_email,
+        is_guest=is_guest,
+        source="demo_data",
+    )
+    _populate_profile_and_suggestions(record, forced_game_id="valorant")
+    record.headshot_denominator = "shots_hit"
+    record.duration_unit = "minutes"
+
+    run = execute_etl_pipeline(
+        record,
+        drop_duplicates=False,
+        coerce_negatives_to_nan=True,
+        persist_to_postgres=False,
+    )
+    if run["status"] == "failed":
+        raise HTTPException(status_code=500, detail="Demo ETL pipeline failed validation.")
+    dataset_store.persist(record)
+    return _serialize_record(record)
 
 
 @router.post("/upload")

@@ -108,6 +108,7 @@ export function CollapsibleDataTable({
   rightExtra,
   badgeColor,
   testId,
+  onRowClick,
 }: {
   title: string;
   rows: Array<Record<string, unknown>>;
@@ -121,6 +122,7 @@ export function CollapsibleDataTable({
   rightExtra?: ReactNode;
   badgeColor?: string;
   testId?: string;
+  onRowClick?: (row: Record<string, unknown>) => void;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortCol, setSortCol] = useState<string | null>(null);
@@ -292,7 +294,12 @@ export function CollapsibleDataTable({
                 </tr>
               ) : (
                 visibleRows.map((row, rIdx) => (
-                  <tr key={rIdx}>
+                  <tr
+                    key={rIdx}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    style={onRowClick ? { cursor: "pointer" } : undefined}
+                    title={onRowClick ? "Click row to inspect full match telemetry" : undefined}
+                  >
                     {resolvedCols.map((c) => {
                       const val = row[c.key];
                       return (

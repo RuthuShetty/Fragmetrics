@@ -90,6 +90,7 @@ export interface DatasetSessionState {
   dataset_id: string;
   game_id: string;
   source: string;
+  is_demo?: boolean;
   session_id: string;
   owner_email?: string | null;
   is_guest?: boolean;
@@ -199,6 +200,7 @@ export interface PerformanceIntelligencePayload {
     kda_ratio?: number | null;
     avg_kills?: number | null;
     avg_damage?: number | null;
+    avg_acs?: number | null;
     headshot_pct?: number | null;
     best_match?: MatchSnapshot | null;
     worst_match?: MatchSnapshot | null;
@@ -229,6 +231,7 @@ export interface PerformanceIntelligencePayload {
       win_rate: number | null;
       avg_kd: number | null;
       avg_kda: number | null;
+      avg_acs?: number | null;
       avg_damage: number | null;
       qualified: boolean;
       min_required: number;
@@ -245,8 +248,22 @@ export interface PerformanceIntelligencePayload {
       win_rate: number | null;
       avg_kd: number | null;
       avg_kda: number | null;
+      avg_acs?: number | null;
+      avg_kills?: number | null;
+      avg_deaths?: number | null;
       avg_damage: number | null;
       kd_std: number | null;
+      trend_points?: Array<{
+        label: string;
+        date?: string | null;
+        match_id?: string | null;
+        map?: string | null;
+        result?: string | null;
+        kd: number | null;
+        acs: number | null;
+        kills: number | null;
+        deaths: number | null;
+      }>;
     }>;
     unrecognised_agents?: string[];
     excluded_agent_records?: number;
@@ -276,6 +293,7 @@ export interface PerformanceIntelligencePayload {
       win_rate: number | null;
       avg_kd: number | null;
       avg_kills?: number | null;
+      avg_acs?: number | null;
       avg_damage: number | null;
     }>;
   };
