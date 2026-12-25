@@ -621,6 +621,85 @@ def test_9_atomic_recovery_code_single_use_and_attempt_limits(tmp_path: Path) ->
     assert rec_outcomes.count(True) == 1
 
 
+def test_10_support_endpoint_requires_session_limits_length_and_rate_and_passes_settings_kwarg(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from unittest.mock import MagicMock
+
+    cfg = Settings(
+        _env_file=None,
+        app_env="development",
+        auth_secret_key="test-sec-key-for-suite",
+        auth_db_path=str(tmp_path / "sup_auth.db"),
+        smtp_host="smtp.gmail.com",
+        smtp_port=587,
+        smtp_user="support@fragmetrics.gg",
+        smtp_password="app-password",
+        smtp_from_email="support@fragmetrics.gg",
+        smtp_use_tls=True,
+        smtp_use_ssl=False,
+    )
+    test_auth = AuthStore(db_path=tmp_path / "sup_auth.db")
+    tok_g = test_auth.start_guest(settings=cfg)["session_token"]
+
+    app = create_app()
+    client = TestClient(app)
+
+    smtp_mock = MagicMock()
+    with (
+        patch("app.core.auth_store.auth_store", test_auth),
+        patch("app.api.routes_settings.auth_store", test_auth),
+        patch("app.core.auth_store.get_settings", lambda: cfg),
+        patch("smtplib.SMTP") as mock_smtp,
+    ):
+        mock_smtp.return_value.__enter__.return_value = smtp_mock
+
+        # 1. Anonymous request rejected with 401
+        r_anon = client.post(
+            "/api/settings/support",
+            json={"category": "support", "subject": "Hello", "message": "This is a detailed support question."},
+        )
+        assert r_anon.status_code == 401
+
+        # 2. Oversized subject (> 140) or message (> 2000) rejected with 400 or 422
+        r_big_subj = client.post(
+            "/api/settings/support",
+            headers={"X-FM-Session": tok_g},
+            json={"category": "support", "subject": "S" * 160, "message": "Valid message body text."},
+        )
+        assert r_big_subj.status_code in (400, 422)
+
+        r_big_msg = client.post(
+            "/api/settings/support",
+            headers={"X-FM-Session": tok_g},
+            json={"category": "support", "subject": "Valid subject", "message": "M" * 2500},
+        )
+        assert r_big_msg.status_code in (400, 422)
+
+        # 3. Direct call checks settings=cfg isn't treated as refresh_token (check get_status kwargs)
+        import inspect
+        sup_src = inspect.getsource(AuthStore.submit_support_report)
+        assert "settings=cfg" in sup_src
+
+        # 4. Rate limit per session / IP -> triggers 429 cleanly
+        monkeypatch.setenv("VERCEL", "1")
+        statuses = []
+        for i in range(6):
+            r = client.post(
+                "/api/settings/support",
+                headers={
+                    "X-FM-Session": tok_g,
+                    "X-Vercel-Forwarded-For": "203.0.113.77",
+                },
+                json={"category": "bug", "subject": f"Issue {i}", "message": "Detailed report content >= 10 chars."},
+            )
+            statuses.append(r.status_code)
+            if r.status_code == 429:
+                break
+        assert 429 in statuses, f"Expected 429 rate limit on support form, got {statuses}"
+
+
+
 
 
 

@@ -1,10 +1,14 @@
 """Settings, Analytics Preferences, Notification Toggles, and Support endpoints."""
 
 from typing import Any, Dict, Literal, Optional
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from app.api.routes_auth import resolve_request_session
+from app.api.routes_auth import (
+    extract_trusted_client_ip,
+    has_refresh_session_cookie,
+    resolve_request_session,
+)
 from app.core.auth_store import auth_store
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -25,7 +29,10 @@ class SupportSubmissionRequest(BaseModel):
 
 
 @router.get("/preferences")
-def get_preferences(session_token: Optional[str] = Depends(resolve_request_session)) -> dict:
+def get_preferences(
+    session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
+) -> dict:
     return auth_store.get_preferences(session_token)
 
 
@@ -40,11 +47,15 @@ def update_preferences(
 @router.post("/support")
 def submit_support_report(
     body: SupportSubmissionRequest,
+    request: Request,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
     return auth_store.submit_support_report(
         session_token,
         category=body.category,
         subject=body.subject,
         message=body.message,
+        client_ip=extract_trusted_client_ip(request),
+        has_refresh_cookie=has_refresh,
     )

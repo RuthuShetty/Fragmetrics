@@ -2074,22 +2074,70 @@ class AuthStore:
         category: str,
         subject: str,
         message: str,
+        client_ip: Optional[str] = None,
+        has_refresh_cookie: bool = False,
         settings: Optional[Settings] = None,
     ) -> dict:
         cfg = settings or get_settings()
-        clean_subj = subject.strip()
+        status = self.get_status(token, settings=cfg)
+        if status.get("session_expired") or (not status.get("session") and has_refresh_cookie):
+            raise HTTPException(
+                status_code=401,
+                detail="Session expired. Please refresh or sign in again.",
+            )
+        sess = status.get("session")
+        if not sess:
+            raise HTTPException(
+                status_code=401,
+                detail="Active account or Guest session required.",
+            )
+
+        clean_subj = re.sub(r"[\r\n]+", " ", subject).strip()
         clean_msg = message.strip()
         if len(clean_subj) < 3 or len(clean_msg) < 10:
             raise HTTPException(
                 status_code=400,
                 detail="Provide a brief subject (min 3 chars) and detailed message (min 10 chars).",
             )
-        status = self.get_status(token, cfg)
-        sess = status.get("session")
+        if len(clean_subj) > 140 or len(clean_msg) > 2000:
+            raise HTTPException(
+                status_code=400,
+                detail="Support subject must not exceed 140 characters and message must not exceed 2,000 characters.",
+            )
+
+        sid = str(sess.get("session_id") or (token or "")[:16]).strip()
+        ip_clean = (client_ip or "").strip()[:64]
+        sess_key = f"support_sess:{sid}"
+        ip_key = f"support_ip:{ip_clean}" if ip_clean else None
+        limit_keys = [sess_key] + ([ip_key] if ip_key else [])
+
+        with self._conn(cfg) as conn:
+            now_ts = _now_ts()
+            self._assert_rate_limit_not_locked(
+                conn,
+                limit_keys,
+                now_ts,
+                label="Support submission limit reached.",
+            )
+            _, sess_locked = self._record_rate_limit_attempt(
+                conn, sess_key, 4, 3600, 3600, now_ts
+            )
+            ip_locked = 0
+            if ip_key:
+                _, ip_locked = self._record_rate_limit_attempt(
+                    conn, ip_key, 6, 3600, 3600, now_ts
+                )
+            conn.commit()
+            if sess_locked > now_ts or ip_locked > now_ts:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Too many support submissions in a short period. Please try again later.",
+                )
+
         reporter = (
             str(sess["email"])
-            if sess and sess.get("mode") == "authenticated" and sess.get("email")
-            else "Guest Analyst"
+            if sess.get("mode") == "authenticated" and sess.get("email")
+            else f"Guest Analyst ({sid})"
         )
         cat_label = "Bug Report" if category == "bug" else "Support Request"
         recipient = cfg.smtp_user.strip() or cfg.smtp_from_email.strip()
