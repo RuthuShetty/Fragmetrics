@@ -36,6 +36,10 @@ def resolve_request_session(
     return None
 
 
+def has_refresh_session_cookie(fm_refresh: Optional[str] = Cookie(default=None)) -> bool:
+    return bool(fm_refresh and fm_refresh.strip())
+
+
 def _is_https_request(request: Request) -> bool:
     forwarded_proto = request.headers.get("x-forwarded-proto", "").lower()
     return (

@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel
 
-from app.api.routes_auth import resolve_request_session
+from app.api.routes_auth import has_refresh_session_cookie, resolve_request_session
 
 from app.config import get_settings
 from app.core.auth_store import auth_store
@@ -143,14 +143,20 @@ def _populate_profile_and_suggestions(
 
 
 @router.get("/canonical-fields")
-def get_canonical_fields(session_token: Optional[str] = Depends(resolve_request_session)) -> dict:
-    auth_store.resolve_session_owner(session_token)
+def get_canonical_fields(
+    session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
+) -> dict:
+    auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     return {"fields": [f.model_dump() for f in CANONICAL_FIELDS]}
 
 
 @router.get("/postgres/status")
-def get_postgres_status(session_token: Optional[str] = Depends(resolve_request_session)) -> dict:
-    auth_store.resolve_session_owner(session_token)
+def get_postgres_status(
+    session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
+) -> dict:
+    auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     return postgres_repo.status()
 
 
@@ -166,8 +172,11 @@ def run_postgres_migrations() -> dict:
 
 
 @router.get("/my")
-def list_my_datasets(session_token: Optional[str] = Depends(resolve_request_session)) -> dict:
-    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token)
+def list_my_datasets(
+    session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
+) -> dict:
+    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     in_memory = [
         {
             "dataset_id": r.dataset_id,
@@ -198,9 +207,10 @@ def list_my_datasets(session_token: Optional[str] = Depends(resolve_request_sess
 def download_blank_template(
     game_id: str,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> Response:
     """Return an empty header-only CSV schema template for VALORANT."""
-    auth_store.resolve_session_owner(session_token)
+    auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     gid = game_id.lower().strip()
     if gid not in TEMPLATE_HEADERS:
         raise HTTPException(status_code=404, detail=f"Unsupported game template: {game_id}")
@@ -214,12 +224,13 @@ def download_blank_template(
 @router.post("/demo")
 def create_demo_dataset(
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
     """Generate and process synthetic VALORANT demo data through the full ETL pipeline.
 
     Isolated from user-uploaded datasets and never written to user PostgreSQL tables.
     """
-    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     raw_bytes = build_demo_valorant_csv()
     df, sheets, chosen_sheet = read_uploaded_dataset(filename=DEMO_FILENAME, raw_bytes=raw_bytes)
 
@@ -257,11 +268,12 @@ async def upload_dataset(
     sheet_name: Optional[str] = Query(default=None),
     game_id: Optional[str] = Query(default=None),
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
     if game_id and game_id.lower().strip() not in SUPPORTED_GAME_IDS:
         raise HTTPException(status_code=400, detail=f"Unsupported game_id: {game_id}")
 
-    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     settings = get_settings()
     filename = file.filename or "uploaded_dataset.csv"
     raw_bytes = await file.read()
@@ -300,8 +312,9 @@ async def upload_dataset(
 def get_dataset_state(
     dataset_id: str,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
     return _serialize_record(record)
 
@@ -311,8 +324,9 @@ def select_excel_sheet(
     dataset_id: str,
     sheet_name: str = Query(...),
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
     if not record.sheet_names:
         raise HTTPException(status_code=400, detail="Active dataset is not a multi-sheet workbook.")
@@ -352,8 +366,9 @@ def update_mapping_and_validate(
     dataset_id: str,
     body: MappingUpdateRequest,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
 
     gid = body.confirmed_game.lower().strip()
@@ -401,8 +416,9 @@ def preview_cleaning(
     dataset_id: str,
     body: ProcessDatasetRequest,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
     return build_cleaning_preview(
         record.raw_df,
@@ -419,8 +435,9 @@ def process_and_standardise(
     dataset_id: str,
     body: ProcessDatasetRequest,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
 
     run = execute_etl_pipeline(
@@ -445,8 +462,9 @@ def export_dataset(
     dataset_id: str,
     fmt: str,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> Response:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
 
     if fmt == "csv":
@@ -484,8 +502,9 @@ def export_dataset(
 def delete_dataset(
     dataset_id: str,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     record = dataset_store.get(dataset_id)
     if record is not None:
         if not owner_key or record.owner_key != owner_key or bool(record.is_guest) != bool(is_guest):

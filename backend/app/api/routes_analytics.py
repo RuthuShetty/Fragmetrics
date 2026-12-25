@@ -4,7 +4,7 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from app.api.routes_auth import resolve_request_session
+from app.api.routes_auth import has_refresh_session_cookie, resolve_request_session
 from app.core.auth_store import auth_store
 from app.core.store import dataset_store
 from app.services.analytics.engine import build_analytics_payload
@@ -24,8 +24,9 @@ def query_dataset_analytics(
     dataset_id: str,
     body: AnalyticsQueryRequest,
     session_token: Optional[str] = Depends(resolve_request_session),
+    has_refresh: bool = Depends(has_refresh_session_cookie),
 ) -> dict:
-    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
+    owner_key, _, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
     if not record.standardised:
         raise HTTPException(

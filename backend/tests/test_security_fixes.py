@@ -330,4 +330,54 @@ def test_4_unverified_signup_password_cannot_overwrite_until_verified(tmp_path: 
     assert test_auth.login("second@example.com", "SecondPass2", settings=cfg)["session"]["email"] == "second@example.com"
 
 
+def test_5_expired_session_returns_401_session_expired_and_allows_refresh(tmp_path: Path) -> None:
+    import sqlite3
+
+    cfg = _dev_settings(tmp_path)
+    test_auth = AuthStore(db_path=tmp_path / "exp_auth.db")
+    reg = test_auth.register("expire@example.com", "Valorant123", "Valorant123", settings=cfg)
+    test_auth.verify_email("expire@example.com", reg["dev_only_verification_code"], settings=cfg)
+
+    app = create_app()
+    client = TestClient(app)
+
+    with (
+        patch("app.core.auth_store.auth_store", test_auth),
+        patch("app.api.routes_auth.auth_store", test_auth),
+        patch("app.api.routes_datasets.auth_store", test_auth),
+        patch("app.api.routes_analytics.auth_store", test_auth),
+        patch("app.core.auth_store.get_settings", lambda: cfg),
+    ):
+        assert client.post("/api/auth/login", json={"email": "expire@example.com", "password": "Valorant123"}).status_code == 200
+        # Upload a dataset while active
+        csv_bytes = b"match_id,kills,deaths\nM1,15,5\n"
+        up = client.post("/api/datasets/upload", files={"file": ("e.csv", BytesIO(csv_bytes), "text/csv")})
+        assert up.status_code == 200
+        ds_id = up.json()["dataset_id"]
+
+        # Simulate 30-min access token expiry in DB (while refresh cookie remains valid)
+        with sqlite3.connect(str(tmp_path / "exp_auth.db")) as conn:
+            conn.execute("UPDATE sessions SET access_expires_at = 1 WHERE email = ?", ("expire@example.com",))
+            conn.commit()
+
+        # Case A: access cookie still present but expired -> 401 containing "session expired"
+        r_exp = client.get("/api/datasets/my")
+        assert r_exp.status_code == 401
+        assert "session expired" in r_exp.json()["detail"].lower()
+
+        # Case B: browser evicted expired fm_session cookie, only fm_refresh cookie sent -> 401 containing "session expired"
+        client.cookies.delete("fm_session")
+        r_only_ref = client.get(f"/api/datasets/{ds_id}")
+        assert r_only_ref.status_code == 401
+        assert "session expired" in r_only_ref.json()["detail"].lower()
+
+        # Refresh succeeds and restores user's access to their private dataset
+        assert client.post("/api/auth/refresh").status_code == 200
+        r_ok = client.get(f"/api/datasets/{ds_id}")
+        assert r_ok.status_code == 200
+        assert r_ok.json()["owner_email"] == "expire@example.com"
+        assert r_ok.json()["is_guest"] is False
+
+
+
 

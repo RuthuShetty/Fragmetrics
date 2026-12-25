@@ -278,12 +278,15 @@ export function deleteDatasetSession(datasetId: string): Promise<{ deleted: bool
   return apiRequest(`/api/datasets/${datasetId}`, { method: "DELETE" });
 }
 
-export function uploadDatasetFileWithProgress(
+export async function uploadDatasetFileWithProgress(
   file: File,
   onProgress?: (pct: number) => void,
   sheetName?: string,
-  gameId: GameId = "valorant"
+  gameId: GameId = "valorant",
+  _retried = false
 ): Promise<DatasetSessionState> {
+  await waitForAuthBootstrap("/api/datasets/upload");
+
   return new Promise((resolve, reject) => {
     const form = new FormData();
     form.append("file", file);
@@ -294,6 +297,7 @@ export function uploadDatasetFileWithProgress(
 
     const xhr = new XMLHttpRequest();
     xhr.open("POST", buildApiUrl(`/api/datasets/upload${query}`));
+    xhr.withCredentials = true;
     xhr.timeout = 60_000;
     const authHeaders = getAuthSessionHeader();
     Object.entries(authHeaders).forEach(([k, v]) => xhr.setRequestHeader(k, v));
@@ -304,16 +308,41 @@ export function uploadDatasetFileWithProgress(
       }
     };
     xhr.onload = () => {
+      let parsed: any = null;
       try {
-        const parsed = JSON.parse(xhr.responseText);
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve(parsed as DatasetSessionState);
-        } else {
-          reject(new ApiError(xhr.status, parsed?.detail ?? `Upload failed (${xhr.status})`));
-        }
+        parsed = JSON.parse(xhr.responseText);
       } catch {
-        reject(new ApiError(xhr.status, `Upload failed (${xhr.status})`));
+        parsed = null;
       }
+      if (xhr.status >= 200 && xhr.status < 300 && parsed) {
+        resolve(parsed as DatasetSessionState);
+        return;
+      }
+      const detail = parsed?.detail ? String(parsed.detail) : "";
+      if (
+        xhr.status === 401 &&
+        !_retried &&
+        (detail.toLowerCase().includes("session") || !detail)
+      ) {
+        void attemptCookieRefresh().then((outcome) => {
+          if (outcome === "ok") {
+            uploadDatasetFileWithProgress(file, onProgress, sheetName, gameId, true)
+              .then(resolve)
+              .catch(reject);
+          } else if (outcome === "transient_error") {
+            reject(
+              new ApiError(
+                503,
+                "Temporary connection error while refreshing authentication session. Please retry."
+              )
+            );
+          } else {
+            reject(new ApiError(xhr.status, detail || `Upload failed (${xhr.status})`));
+          }
+        });
+        return;
+      }
+      reject(new ApiError(xhr.status, detail || `Upload failed (${xhr.status})`));
     };
     xhr.ontimeout = () =>
       reject(new ApiError(408, "Dataset upload timed out. Verify file size and network connection."));
@@ -390,8 +419,10 @@ export function queryDatasetAnalytics(
 export async function downloadDatasetExport(
   datasetId: string,
   fmt: "csv" | "xlsx" | "pdf" | "quality_json" | "pipeline_json" | "mapping" | "summary",
-  fallbackName: string
+  fallbackName: string,
+  _retried = false
 ): Promise<void> {
+  await waitForAuthBootstrap(`/api/datasets/${datasetId}/export/${fmt}`);
   let response: Response;
   try {
     response = await fetch(buildApiUrl(`/api/datasets/${datasetId}/export/${fmt}`), {
@@ -402,14 +433,30 @@ export async function downloadDatasetExport(
     throw new ApiError(0, `Unable to reach export endpoint on ${API_BASE_URL}.`);
   }
   if (!response.ok) {
-    let detail = `Export failed (${response.status})`;
+    let detail = "";
     try {
       const err = (await response.json()) as ApiErrorPayload;
       if (err?.detail) detail = err.detail;
     } catch {
       // ignore
     }
-    throw new ApiError(response.status, detail);
+    if (
+      response.status === 401 &&
+      !_retried &&
+      (detail.toLowerCase().includes("session") || !detail)
+    ) {
+      const refreshOutcome = await attemptCookieRefresh();
+      if (refreshOutcome === "ok") {
+        return downloadDatasetExport(datasetId, fmt, fallbackName, true);
+      }
+      if (refreshOutcome === "transient_error") {
+        throw new ApiError(
+          503,
+          "Temporary connection error while refreshing authentication session. Please retry."
+        );
+      }
+    }
+    throw new ApiError(response.status, detail || `Export failed (${response.status})`);
   }
   const blob = await response.blob();
   const disp = response.headers.get("Content-Disposition") ?? "";

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { PasswordInput } from "../components/PasswordInput";
 import { AuthProvider, useAuth } from "../state/AuthContext";
-import { apiRequest } from "../services/api";
+import { apiRequest, uploadDatasetFileWithProgress } from "../services/api";
 
 function AuthProbe() {
   const { session, initializing, sessionExpired, continueAsGuest, logout, refreshStatus } = useAuth();
@@ -201,5 +201,62 @@ describe("PasswordInput & AuthContext session persistence", () => {
     expect(results.every((r) => r.ok)).toBe(true);
     // All 3 simultaneous 401s shared exactly ONE /api/auth/refresh rotation
     expect(calledUrls.filter((u) => u.endsWith("/api/auth/refresh"))).toHaveLength(1);
+  });
+
+  it("refreshes session and retries XHR upload on 401 Session expired", async () => {
+    let uploadAttempts = 0;
+    let refreshCalled = 0;
+    let capturedWithCredentials = false;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/api/auth/refresh")) {
+        refreshCalled += 1;
+        return Promise.resolve(
+          new Response(JSON.stringify({ session: { mode: "authenticated" } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+
+    class FakeXHR {
+      withCredentials = false;
+      timeout = 0;
+      status = 0;
+      responseText = "";
+      upload: { onprogress?: (ev: ProgressEvent) => void } = {};
+      onload: (() => void) | null = null;
+      ontimeout: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      open() {}
+      setRequestHeader() {}
+      send() {
+        capturedWithCredentials = this.withCredentials;
+        uploadAttempts += 1;
+        if (uploadAttempts === 1) {
+          this.status = 401;
+          this.responseText = JSON.stringify({ detail: "Session expired. Please refresh or sign in again." });
+        } else {
+          this.status = 200;
+          this.responseText = JSON.stringify({ dataset_id: "ds-retried", filename: "test.csv" });
+        }
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+
+    vi.stubGlobal("XMLHttpRequest", FakeXHR);
+    try {
+      const file = new File(["match_id,kills,deaths\nM1,10,5\n"], "test.csv", { type: "text/csv" });
+      const res = await uploadDatasetFileWithProgress(file);
+      expect(res.dataset_id).toBe("ds-retried");
+      expect(capturedWithCredentials).toBe(true);
+      expect(uploadAttempts).toBe(2);
+      expect(refreshCalled).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

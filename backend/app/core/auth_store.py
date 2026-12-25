@@ -1599,14 +1599,15 @@ class AuthStore:
         self,
         token: Optional[str],
         refresh_token: Optional[str] = None,
+        has_refresh_cookie: bool = False,
         settings: Optional[Settings] = None,
     ) -> Tuple[str, Optional[str], bool]:
         """Require a valid guest or authenticated session and return (owner_key, owner_email, is_guest)."""
         status = self.get_status(token, refresh_token=refresh_token, settings=settings)
-        if status.get("session_expired"):
+        if status.get("session_expired") or (not status.get("session") and has_refresh_cookie):
             raise HTTPException(
                 status_code=401,
-                detail="Session expired. Please sign in or start a new guest session.",
+                detail="Session expired. Please refresh or sign in again.",
             )
         sess = status.get("session")
         if not sess:
