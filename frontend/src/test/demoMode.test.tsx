@@ -189,7 +189,7 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
     expect(screen.getByTestId("probe-id")).toHaveTextContent("real-user-ds");
   });
 
-  it("does not render removed demo prompt or button on empty state, keeps Demo Mode functional without sparkle icons, and exits cleanly", async () => {
+  it("renders a single sparkle-free EXPLORE DEMO DATA button next to Browse CSV / XLSX without the bottom prompt, loads analytics, and exits cleanly", async () => {
     vi.spyOn(api, "fetchCanonicalFields").mockResolvedValue({ fields: [] });
     vi.spyOn(api, "fetchMyDatasets").mockResolvedValue({
       owner_email: null,
@@ -202,8 +202,7 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
     vi.spyOn(api, "queryDatasetAnalytics").mockResolvedValue(MOCK_DEMO_ANALYTICS);
     vi.spyOn(api, "deleteDatasetSession").mockResolvedValue({ deleted: true, dataset_id: "demo-ds-01" });
 
-    // 1. Default empty state must NOT render removed prompt sentence or EXPLORE DEMO DATA button
-    const { unmount } = render(
+    render(
       <ThemeProvider>
         <AuthProvider>
           <DatasetProvider>
@@ -215,22 +214,14 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
       </ThemeProvider>
     );
 
+    // Must NOT render removed bottom prompt sentence, and must keep ONLY ONE sparkle-free EXPLORE DEMO DATA button next to Browse CSV / XLSX
     expect(screen.queryByText(/Don't have a dataset\? Explore with Demo Data\./i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /EXPLORE DEMO DATA/i })).not.toBeInTheDocument();
-    unmount();
-
-    // 2. Demo Mode still activates, shows clean label without sparkle symbols, preserves section order, and exits cleanly
-    render(
-      <ThemeProvider>
-        <AuthProvider>
-          <DatasetProvider>
-            <MemoryRouter initialEntries={["/app/personal-analytics?demo=1"]}>
-              <PersonalAnalyticsPage />
-            </MemoryRouter>
-          </DatasetProvider>
-        </AuthProvider>
-      </ThemeProvider>
-    );
+    const demoButtons = screen.getAllByRole("button", { name: /EXPLORE DEMO DATA/i });
+    expect(demoButtons).toHaveLength(1);
+    const demoBtn = screen.getByTestId("explore-demo-btn");
+    expect(demoBtn.querySelector("svg")).toBeNull();
+    expect(demoBtn.textContent).not.toMatch(/[✨✧]/);
+    fireEvent.click(demoBtn);
 
     await waitFor(() => {
       const badge = screen.getByTestId("demo-mode-badge");
@@ -263,7 +254,7 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("demo-mode-badge")).not.toBeInTheDocument();
       expect(screen.queryByText(/Don't have a dataset\? Explore with Demo Data\./i)).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /EXPLORE DEMO DATA/i })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /EXPLORE DEMO DATA/i })).toHaveLength(1);
     });
   });
 
@@ -306,13 +297,15 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
       <ThemeProvider>
         <AuthProvider>
           <DatasetProvider>
-            <MemoryRouter initialEntries={["/app/personal-analytics?demo=1"]}>
+            <MemoryRouter initialEntries={["/app/personal-analytics"]}>
               <PersonalAnalyticsPage />
             </MemoryRouter>
           </DatasetProvider>
         </AuthProvider>
       </ThemeProvider>
     );
+
+    fireEvent.click(screen.getByTestId("explore-demo-btn"));
 
     await waitFor(() => {
       expect(screen.getByTestId("agent-analysis-unavailable")).toHaveTextContent(

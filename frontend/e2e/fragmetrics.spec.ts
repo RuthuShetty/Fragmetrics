@@ -45,7 +45,25 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
 
     await page.goto("/");
     expect(await page.title()).toBe("FRAGMETRICS");
-    await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/kuro-favicon.png");
+    await expect(page.locator('link[rel="shortcut icon"]')).toHaveAttribute("href", "/favicon.ico?v=3");
+    await expect(page.locator('link[rel="icon"][sizes="32x32"]')).toHaveAttribute("href", "/favicon-32x32.png?v=3");
+    await expect(page.locator('link[rel="icon"][sizes="16x16"]')).toHaveAttribute("href", "/favicon-16x16.png?v=3");
+    await expect(page.locator('link[rel="icon"][sizes="128x128"]')).toHaveAttribute("href", "/kuro-favicon.png?v=3");
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/apple-touch-icon.png?v=3");
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest?v=3");
+
+    // Verify icon assets and manifest load cleanly with edge-to-edge rendered proportions
+    const iconCheck = await page.evaluate(async () => {
+      const mRes = await fetch("/manifest.webmanifest?v=3");
+      const manifest = await mRes.json();
+      const urls = ["/favicon.ico?v=3", "/favicon-32x32.png?v=3", "/kuro-favicon.png?v=3", "/icon-192.png?v=3", "/icon-512.png?v=3"];
+      const statuses = await Promise.all(urls.map(async (u) => (await fetch(u)).status));
+      return { manifestName: manifest.name, iconCount: manifest.icons?.length ?? 0, statuses };
+    });
+    expect(iconCheck.manifestName).toBe("FRAGMETRICS");
+    expect(iconCheck.iconCount).toBe(3);
+    expect(iconCheck.statuses).toEqual([200, 200, 200, 200, 200]);
+
     await expect(page.getByText("VALORANT // HOME")).toBeVisible();
 
     // Left hero group + right Clove transparent cutout cleanly balanced without overlap
@@ -64,8 +82,8 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
       };
     });
     expect(logoStats.complete).toBe(true);
-    expect(logoStats.nw).toBe(959);
-    expect(logoStats.nh).toBe(633);
+    expect(logoStats.nw).toBe(951);
+    expect(logoStats.nh).toBe(625);
     expect(Math.abs(logoStats.w / logoStats.h - logoStats.nw / logoStats.nh)).toBeLessThan(0.05);
     await expect(heroCopy).toBeVisible();
     await expect(cloveImg).toBeVisible();
@@ -660,12 +678,12 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
     await expect(page).toHaveURL(/\/app\/personal-analytics/);
 
-    // 1 & 2. Removed demo prompt sentence and EXPLORE DEMO DATA button must NOT be rendered anywhere
+    // 1 & 2. Removed bottom demo prompt sentence must NOT be rendered, while ONE sparkle-free EXPLORE DEMO DATA button sits beside Browse CSV / XLSX
     await expect(page.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /EXPLORE DEMO DATA/i })).toHaveCount(0);
-
-    // Trigger Demo Mode cleanly to verify underlying Demo ETL, analytics, sparkle-free label, isolation & exit
-    await page.goto("/app/personal-analytics?demo=1");
+    await expect(page.getByRole("button", { name: /EXPLORE DEMO DATA/i })).toHaveCount(1);
+    const demoBtn = page.getByTestId("explore-demo-btn");
+    expect(await demoBtn.locator("svg").count()).toBe(0);
+    await demoBtn.click();
 
     // 3, 4 & 5. Demo loads via backend ETL -> label visible without sparkle icon, Overview KPIs, Match History, Agent & Map Analytics populate
     const badge = page.getByTestId("demo-mode-badge");
@@ -711,16 +729,16 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.getByRole("link", { name: "Personal Analytics", exact: true }).click();
     await expect(page.getByText(/SESSION DATASETS/i)).toHaveCount(0);
 
-    // 8. Enter Demo Mode then click EXIT DEMO MODE -> returns cleanly to empty upload state without demo prompt
-    await page.goto("/app/personal-analytics?demo=1");
+    // 8. Enter Demo Mode via upload-bar button then click EXIT DEMO MODE -> returns cleanly to empty upload state without bottom prompt
+    await page.getByTestId("explore-demo-btn").click();
     await expect(page.getByTestId("demo-mode-badge")).toBeVisible({ timeout: 15000 });
     await page.getByTestId("exit-demo-mode-btn").click();
     await expect(page.getByTestId("demo-mode-badge")).toHaveCount(0);
     await expect(page.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /EXPLORE DEMO DATA/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /EXPLORE DEMO DATA/i })).toHaveCount(1);
 
     // 9. Enter Demo Mode then upload real CSV -> transitions to real data without mixing FM-DEMO records
-    await page.goto("/app/personal-analytics?demo=1");
+    await page.getByTestId("explore-demo-btn").click();
     await expect(page.getByTestId("demo-mode-badge")).toBeVisible({ timeout: 15000 });
 
     const realCsv = [

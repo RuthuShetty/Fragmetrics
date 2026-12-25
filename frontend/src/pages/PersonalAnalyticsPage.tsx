@@ -785,6 +785,17 @@ export default function PersonalAnalyticsPage() {
               >
                 <FolderOpen size={14} /> {uploading ? `Uploading ${uploadPct}%...` : "Browse CSV / XLSX"}
               </button>
+              {!isDemoMode && (
+                <button
+                  type="button"
+                  data-testid="explore-demo-btn"
+                  className="fm-btn"
+                  disabled={uploading || demoLoading}
+                  onClick={() => void handleExploreDemo()}
+                >
+                  {demoLoading ? "Loading Demo..." : "EXPLORE DEMO DATA"}
+                </button>
+              )}
             </div>
           </div>
 
