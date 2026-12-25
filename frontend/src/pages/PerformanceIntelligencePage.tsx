@@ -97,9 +97,9 @@ export default function PerformanceIntelligencePage() {
         smooth: 0.25,
         showSymbol: axis.showSymbols,
         symbol: "circle",
-        symbolSize: 6,
-        lineStyle: { width: 2.2, color: palette.gameAccent },
-        itemStyle: { color: palette.gameAccent },
+        symbolSize: 6.5,
+        lineStyle: { width: 2.4, color: palette.luminous.crimson },
+        itemStyle: { color: palette.luminous.crimson },
       },
     ];
     if (has3) {
@@ -110,8 +110,8 @@ export default function PerformanceIntelligencePage() {
         smooth: 0.35,
         showSymbol: false,
         symbol: "none",
-        lineStyle: { width: 2, color: palette.userAccent, type: "dashed" },
-        itemStyle: { color: palette.userAccent },
+        lineStyle: { width: 2.2, color: palette.luminous.teal, type: "dashed" },
+        itemStyle: { color: palette.luminous.teal },
       });
     }
     if (has5) {
@@ -122,8 +122,8 @@ export default function PerformanceIntelligencePage() {
         smooth: 0.35,
         showSymbol: false,
         symbol: "none",
-        lineStyle: { width: 2, color: palette.good },
-        itemStyle: { color: palette.good },
+        lineStyle: { width: 2.2, color: palette.luminous.green },
+        itemStyle: { color: palette.luminous.green },
       });
     }
     return {
@@ -163,10 +163,10 @@ export default function PerformanceIntelligencePage() {
           smooth: 0.3,
           showSymbol: axis.showSymbols,
           symbol: "circle",
-          symbolSize: 5,
-          lineStyle: { width: 2.2, color: palette.good },
-          itemStyle: { color: palette.good },
-          areaStyle: { color: "rgba(61, 214, 140, 0.08)" },
+          symbolSize: 6,
+          lineStyle: { width: 2.4, color: palette.luminous.green },
+          itemStyle: { color: palette.luminous.green },
+          areaStyle: { color: "rgba(52, 245, 153, 0.14)" },
         },
       ],
     };
@@ -196,9 +196,9 @@ export default function PerformanceIntelligencePage() {
           smooth: 0.25,
           showSymbol: axis.showSymbols,
           symbol: "circle",
-          symbolSize: 5,
-          lineStyle: { width: 2, color: palette.userAccent },
-          itemStyle: { color: palette.userAccent },
+          symbolSize: 6,
+          lineStyle: { width: 2.3, color: palette.luminous.cyan },
+          itemStyle: { color: palette.luminous.cyan },
         },
         {
           name: "KDA",
@@ -208,9 +208,9 @@ export default function PerformanceIntelligencePage() {
           smooth: 0.25,
           showSymbol: axis.showSymbols,
           symbol: "diamond",
-          symbolSize: 6,
-          lineStyle: { width: 2, color: palette.gameAccent },
-          itemStyle: { color: palette.gameAccent },
+          symbolSize: 6.5,
+          lineStyle: { width: 2.3, color: palette.luminous.crimson },
+          itemStyle: { color: palette.luminous.crimson },
         },
       ],
     };
@@ -233,9 +233,9 @@ export default function PerformanceIntelligencePage() {
         smooth: 0.25,
         showSymbol: axis.showSymbols,
         symbol: "circle",
-        symbolSize: 5,
-        lineStyle: { width: 2, color: "#F5B041" },
-        itemStyle: { color: "#F5B041" },
+        symbolSize: 6,
+        lineStyle: { width: 2.3, color: palette.luminous.amber },
+        itemStyle: { color: palette.luminous.amber },
       });
     }
     if (hasHs) {
@@ -247,9 +247,9 @@ export default function PerformanceIntelligencePage() {
         smooth: 0.25,
         showSymbol: axis.showSymbols,
         symbol: "circle",
-        symbolSize: 5,
-        lineStyle: { width: 2, color: palette.userAccent },
-        itemStyle: { color: palette.userAccent },
+        symbolSize: 6,
+        lineStyle: { width: 2.3, color: palette.luminous.teal },
+        itemStyle: { color: palette.luminous.teal },
       });
     }
     return {
@@ -297,10 +297,10 @@ export default function PerformanceIntelligencePage() {
           type: "line",
           smooth: 0.35,
           symbol: "circle",
-          symbolSize: 6,
-          lineStyle: { width: 2.2, color: palette.gameAccent },
-          itemStyle: { color: palette.gameAccent },
-          areaStyle: { color: "rgba(225, 59, 69, 0.14)" },
+          symbolSize: 6.5,
+          lineStyle: { width: 2.5, color: palette.luminous.crimson },
+          itemStyle: { color: palette.luminous.crimson },
+          areaStyle: { color: "rgba(255, 59, 78, 0.16)" },
           data: dist.counts,
         },
       ],
@@ -341,8 +341,8 @@ export default function PerformanceIntelligencePage() {
         {
           name: "Damage vs K/D",
           type: "scatter",
-          symbolSize: 8,
-          itemStyle: { color: palette.userAccent, opacity: 0.85 },
+          symbolSize: 9,
+          itemStyle: { color: palette.luminous.teal, opacity: 0.9 },
           data: pts.map((pt) => [pt.damage, pt.kd, pt.label]),
         },
       ],

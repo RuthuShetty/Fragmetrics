@@ -51,6 +51,22 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     // Left hero group + right Clove transparent cutout cleanly balanced without overlap
     const heroCopy = page.locator(".landing-hero-copy");
     const cloveImg = page.locator('img[alt="Clove — VALORANT"]');
+    const landingLogo = page.locator('header.landing-nav img[alt="FRAGMETRICS Kuro logo"]');
+    await expect(landingLogo).toBeVisible();
+    const logoStats = await landingLogo.evaluate((img: HTMLImageElement) => {
+      const r = img.getBoundingClientRect();
+      return {
+        complete: img.complete,
+        nw: img.naturalWidth,
+        nh: img.naturalHeight,
+        w: r.width,
+        h: r.height,
+      };
+    });
+    expect(logoStats.complete).toBe(true);
+    expect(logoStats.nw).toBe(959);
+    expect(logoStats.nh).toBe(633);
+    expect(Math.abs(logoStats.w / logoStats.h - logoStats.nw / logoStats.nh)).toBeLessThan(0.05);
     await expect(heroCopy).toBeVisible();
     await expect(cloveImg).toBeVisible();
 
@@ -644,12 +660,18 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.getByRole("button", { name: /CONTINUE AS GUEST/i }).click();
     await expect(page).toHaveURL(/\/app\/personal-analytics/);
 
-    // 1 & 2. Guest without dataset sees Demo prompt & EXPLORE DEMO DATA
-    await expect(page.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toBeVisible();
-    await page.getByTestId("empty-explore-demo-btn").click();
+    // 1 & 2. Removed demo prompt sentence and EXPLORE DEMO DATA button must NOT be rendered anywhere
+    await expect(page.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /EXPLORE DEMO DATA/i })).toHaveCount(0);
 
-    // 3, 4 & 5. Demo loads via backend ETL -> label visible, Overview KPIs, Match History, Agent & Map Analytics populate
-    await expect(page.getByTestId("demo-mode-badge")).toHaveText(/DEMO MODE — SYNTHETIC DATA/i, { timeout: 15000 });
+    // Trigger Demo Mode cleanly to verify underlying Demo ETL, analytics, sparkle-free label, isolation & exit
+    await page.goto("/app/personal-analytics?demo=1");
+
+    // 3, 4 & 5. Demo loads via backend ETL -> label visible without sparkle icon, Overview KPIs, Match History, Agent & Map Analytics populate
+    const badge = page.getByTestId("demo-mode-badge");
+    await expect(badge).toHaveText(/DEMO MODE — SYNTHETIC DATA/i, { timeout: 15000 });
+    expect(await badge.locator("span svg").count()).toBe(0);
+    expect(await badge.textContent()).not.toMatch(/[✨✧]/);
     await expect(page.getByText(/AVERAGE ACS/i)).toBeVisible();
     await expect(page.getByText("AVERAGE K/D", { exact: true })).toBeVisible();
     await expect(page.getByTestId("agent-performance-analysis")).toBeVisible();
@@ -689,15 +711,16 @@ test.describe("FRAGMETRICS Landing Layout, Navigation Balance, Tab Title & Enhan
     await page.getByRole("link", { name: "Personal Analytics", exact: true }).click();
     await expect(page.getByText(/SESSION DATASETS/i)).toHaveCount(0);
 
-    // 8. Enter Demo Mode then click EXIT DEMO MODE -> returns cleanly to empty upload state
-    await page.getByTestId("empty-explore-demo-btn").click();
+    // 8. Enter Demo Mode then click EXIT DEMO MODE -> returns cleanly to empty upload state without demo prompt
+    await page.goto("/app/personal-analytics?demo=1");
     await expect(page.getByTestId("demo-mode-badge")).toBeVisible({ timeout: 15000 });
     await page.getByTestId("exit-demo-mode-btn").click();
     await expect(page.getByTestId("demo-mode-badge")).toHaveCount(0);
-    await expect(page.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toBeVisible();
+    await expect(page.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /EXPLORE DEMO DATA/i })).toHaveCount(0);
 
     // 9. Enter Demo Mode then upload real CSV -> transitions to real data without mixing FM-DEMO records
-    await page.getByTestId("empty-explore-demo-btn").click();
+    await page.goto("/app/personal-analytics?demo=1");
     await expect(page.getByTestId("demo-mode-badge")).toBeVisible({ timeout: 15000 });
 
     const realCsv = [

@@ -47,8 +47,8 @@ export function GameEmblem({ gameId, size = 18 }: { gameId: GameId; size?: numbe
 }
 
 /**
- * Renders the official pixel-art calico cat Kuro logo on a clean transparent background,
- * preserving crisp pixel edges and natural 755:467 aspect ratio.
+ * Renders the official FRAGMETRICS pixel-art calico cat Kuro logo on a clean transparent background,
+ * preserving crisp pixel edges and natural 959:633 aspect ratio without distortion.
  */
 export function FragmetricsLogo({ size = 30 }: { size?: number }) {
   return (

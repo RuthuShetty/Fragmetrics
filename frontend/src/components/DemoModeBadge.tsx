@@ -1,4 +1,4 @@
-import { LogOut, Sparkles } from "lucide-react";
+import { LogOut } from "lucide-react";
 
 /**
  * Subtle, non-intrusive synthetic data indicator shown across analytics and ETL pages
@@ -34,14 +34,12 @@ export function DemoModeBadge({
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: "6px",
           fontSize: "11px",
           fontWeight: 700,
           letterSpacing: "0.06em",
           color: "var(--game-primary)",
         }}
       >
-        <Sparkles size={12} />
         DEMO MODE — SYNTHETIC DATA
       </span>
 

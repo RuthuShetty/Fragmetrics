@@ -118,8 +118,8 @@ export function PlayerAnalyticsPage() {
         smooth: false,
         symbol: "circle",
         symbolSize: 8,
-        lineStyle: { color: palette.gameAccent, width: 2, type: "dotted" },
-        itemStyle: { color: palette.gameAccent },
+        lineStyle: { color: palette.luminous.crimson, width: 2.2, type: "dotted" },
+        itemStyle: { color: palette.luminous.crimson },
         data: filtered.slice(0, 15).map((p) => Number(p[sortBy] ?? 0)),
       },
     ],
@@ -228,7 +228,7 @@ export function WeaponAnalyticsPage() {
     ...baseChartOption(palette),
     xAxis: { type: "category", data: weapons.map((w) => w.name), axisLabel: { color: palette.muted, fontSize: 11 } },
     yAxis: { type: "value", splitLine: { lineStyle: { color: palette.gridLine } }, axisLabel: { color: palette.muted } },
-    series: [{ name: "Kills", type: "line", smooth: 0.2, symbol: "circle", symbolSize: 7, lineStyle: { color: palette.userAccent, width: 2.5 }, itemStyle: { color: palette.userAccent }, data: weapons.map((w) => w.kills) }],
+    series: [{ name: "Kills", type: "line", smooth: 0.2, symbol: "circle", symbolSize: 7.5, lineStyle: { color: palette.luminous.teal, width: 2.5 }, itemStyle: { color: palette.luminous.teal }, data: weapons.map((w) => w.kills) }],
   };
 
   return (

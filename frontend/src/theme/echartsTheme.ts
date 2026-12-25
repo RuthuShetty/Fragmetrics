@@ -18,6 +18,58 @@ export interface ChartPalette {
   series: string[];
   good: string;
   bad: string;
+  luminous: {
+    crimson: string;
+    teal: string;
+    cyan: string;
+    green: string;
+    amber: string;
+    silver: string;
+  };
+}
+
+const LEGACY_TO_LUMINOUS_DARK: Record<string, string> = {
+  "#e13b45": "#FF3B4E",
+  "#22d3c0": "#00F0D4",
+  "#3dd68c": "#34F599",
+  "#f5b041": "#FFBE3B",
+  "#4c8dff": "#38BDF8",
+  "#9ba3b4": "#CBD5E1",
+};
+
+export function colorWithAlpha(hex: string, alpha: number): string {
+  const clean = hex.trim().replace("#", "");
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+  }
+  return hex;
+}
+
+export function glowGradientArea(hex: string, topAlpha = 0.24, bottomAlpha = 0.01) {
+  return {
+    color: {
+      type: "linear" as const,
+      x: 0,
+      y: 0,
+      x2: 0,
+      y2: 1,
+      colorStops: [
+        { offset: 0, color: colorWithAlpha(hex, topAlpha) },
+        { offset: 1, color: colorWithAlpha(hex, bottomAlpha) },
+      ],
+    },
+  };
 }
 
 export function getChartPalette(
@@ -29,26 +81,45 @@ export function getChartPalette(
   const accent = ACCENT_PALETTES[accentId];
   const isDark = mode === "dark";
 
+  const luminous = isDark
+    ? {
+        crimson: "#FF3B4E",
+        teal: "#00F0D4",
+        cyan: "#38BDF8",
+        green: "#34F599",
+        amber: "#FFBE3B",
+        silver: "#CBD5E1",
+      }
+    : {
+        crimson: "#D12030",
+        teal: "#0B8F82",
+        cyan: "#0284C7",
+        green: "#0E9F5E",
+        amber: "#D97706",
+        silver: "#475569",
+      };
+
   const userAccent = isDark ? accent.dark : accent.light;
-  const gameAccent = isDark ? game.accent : game.accentLight;
+  const gameAccent = isDark ? luminous.crimson : game.accentLight;
 
   return {
-    text: isDark ? "#F1F3F6" : "#11141A",
-    muted: isDark ? "#7F8896" : "#5D6777",
-    gridLine: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(15, 23, 42, 0.08)",
-    surface: isDark ? "#111317" : "#FFFFFF",
-    border: isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(15, 23, 42, 0.15)",
+    text: isDark ? "#F3F6FA" : "#11141A",
+    muted: isDark ? "#8D97A7" : "#5D6777",
+    gridLine: isDark ? "rgba(255, 255, 255, 0.075)" : "rgba(15, 23, 42, 0.08)",
+    surface: isDark ? "#12151C" : "#FFFFFF",
+    border: isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.15)",
     userAccent,
     gameAccent,
     series: [
-      gameAccent,
-      userAccent,
-      isDark ? "#3DD68C" : "#0E8A52",
-      game.secondary,
-      isDark ? "#8B98A8" : "#475262",
+      luminous.crimson,
+      luminous.teal,
+      luminous.green,
+      luminous.amber,
+      luminous.cyan,
     ],
-    good: isDark ? "#3DD68C" : "#0E8A52",
-    bad: isDark ? "#E54856" : "#C92A38",
+    good: luminous.green,
+    bad: isDark ? "#FF4D5E" : "#C92A38",
+    luminous,
   };
 }
 
@@ -62,7 +133,7 @@ export function baseChartOption(palette: ChartPalette): Partial<EChartsOption> {
     tooltip: {
       trigger: "axis",
       backgroundColor: palette.surface,
-      borderColor: palette.border,
+      borderColor: colorWithAlpha(palette.luminous.crimson, 0.42),
       borderWidth: 1,
       textStyle: {
         color: palette.text,
@@ -77,6 +148,168 @@ export function baseChartOption(palette: ChartPalette): Partial<EChartsOption> {
       bottom: 28,
       containLabel: true,
     },
+  };
+}
+
+function upgradeColor(color: unknown, isDark: boolean, fallbackIdx: number): string {
+  const defaultsDark = ["#FF3B4E", "#00F0D4", "#34F599", "#FFBE3B", "#38BDF8"];
+  const defaultsLight = ["#D12030", "#0B8F82", "#0E9F5E", "#D97706", "#0284C7"];
+  if (typeof color === "string" && color.startsWith("#")) {
+    const mapped = isDark ? LEGACY_TO_LUMINOUS_DARK[color.toLowerCase()] : undefined;
+    return mapped ?? color;
+  }
+  return isDark
+    ? defaultsDark[fallbackIdx % defaultsDark.length]
+    : defaultsLight[fallbackIdx % defaultsLight.length];
+}
+
+/**
+ * Enhances any ECharts option consistently with restrained luminous strokes,
+ * subtle data-point glows, gradient area washes, intensified hover emphasis,
+ * and readable glowing crosshairs without altering data values or axis scales.
+ */
+export function applyLuminousChartTheme(
+  option: EChartsOption,
+  isDark: boolean,
+  reducedMotion: boolean
+): EChartsOption {
+  const rawSeries = Array.isArray(option.series)
+    ? option.series
+    : option.series
+      ? [option.series]
+      : [];
+
+  const lineCount = rawSeries.filter((s) => (s as { type?: string })?.type === "line").length;
+
+  const enhancedSeries = rawSeries.map((s, idx) => {
+    const ser = s as Record<string, any>;
+    if (!ser || typeof ser !== "object") return s;
+
+    const rawCol = ser.lineStyle?.color ?? ser.itemStyle?.color;
+    const col = upgradeColor(rawCol, isDark, idx);
+
+    if (ser.type === "line") {
+      const existingLine = ser.lineStyle ?? {};
+      const existingItem = ser.itemStyle ?? {};
+      const baseWidth = typeof existingLine.width === "number" ? existingLine.width : 2.2;
+      const upgradedWidth = Math.max(baseWidth, 2.35);
+      const isCategoricalDot = existingLine.type === "dotted";
+      const wantsArea = Boolean(ser.areaStyle) || (lineCount === 1 && !isCategoricalDot);
+
+      return {
+        ...ser,
+        lineStyle: {
+          ...existingLine,
+          color: col,
+          width: upgradedWidth,
+          shadowBlur: isDark ? 12 : 4,
+          shadowColor: colorWithAlpha(col, isDark ? 0.54 : 0.22),
+          shadowOffsetX: 0,
+          shadowOffsetY: 0,
+        },
+        itemStyle: {
+          ...existingItem,
+          color: col,
+          borderColor: isDark ? "#0D1016" : "#FFFFFF",
+          borderWidth: 1.5,
+          shadowBlur: isDark ? 10 : 3,
+          shadowColor: colorWithAlpha(col, isDark ? 0.68 : 0.28),
+        },
+        ...(wantsArea
+          ? {
+              areaStyle: glowGradientArea(
+                col,
+                ser.areaStyle ? (isDark ? 0.22 : 0.14) : isDark ? 0.13 : 0.08,
+                0.01
+              ),
+            }
+          : {}),
+        emphasis: {
+          focus: "series",
+          scale: 1.45,
+          ...(ser.emphasis ?? {}),
+          lineStyle: {
+            width: Math.min(4.2, upgradedWidth + 0.8),
+            shadowBlur: isDark ? 18 : 6,
+            shadowColor: colorWithAlpha(col, isDark ? 0.85 : 0.4),
+            ...(ser.emphasis?.lineStyle ?? {}),
+          },
+          itemStyle: {
+            color: col,
+            borderColor: "#FFFFFF",
+            borderWidth: 2,
+            shadowBlur: isDark ? 20 : 8,
+            shadowColor: colorWithAlpha(col, 0.92),
+            ...(ser.emphasis?.itemStyle ?? {}),
+          },
+        },
+      };
+    }
+
+    if (ser.type === "scatter") {
+      const existingItem = ser.itemStyle ?? {};
+      return {
+        ...ser,
+        itemStyle: {
+          ...existingItem,
+          color: col,
+          opacity: existingItem.opacity ?? 0.9,
+          borderColor: isDark ? "rgba(255, 255, 255, 0.26)" : "rgba(15, 23, 42, 0.2)",
+          borderWidth: 1,
+          shadowBlur: isDark ? 10 : 3,
+          shadowColor: colorWithAlpha(col, isDark ? 0.62 : 0.25),
+        },
+        emphasis: {
+          scale: 1.55,
+          ...(ser.emphasis ?? {}),
+          itemStyle: {
+            opacity: 1,
+            color: col,
+            borderColor: "#FFFFFF",
+            borderWidth: 1.8,
+            shadowBlur: isDark ? 22 : 8,
+            shadowColor: colorWithAlpha(col, 0.95),
+            ...(ser.emphasis?.itemStyle ?? {}),
+          },
+        },
+      };
+    }
+
+    return ser;
+  });
+
+  const baseTooltip =
+    option.tooltip && !Array.isArray(option.tooltip) ? option.tooltip : {};
+  const pointerColor = isDark ? "rgba(0, 240, 212, 0.55)" : "rgba(11, 143, 130, 0.45)";
+
+  return {
+    ...option,
+    tooltip: {
+      ...baseTooltip,
+      backgroundColor: isDark ? "rgba(14, 17, 24, 0.96)" : "rgba(255, 255, 255, 0.97)",
+      borderColor: isDark ? "rgba(0, 240, 212, 0.34)" : "rgba(15, 23, 42, 0.18)",
+      borderWidth: 1,
+      extraCssText: isDark
+        ? "box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), 0 0 14px rgba(0, 240, 212, 0.14); backdrop-filter: blur(8px); border-radius: 6px;"
+        : "box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12); border-radius: 6px;",
+      axisPointer: {
+        type: baseTooltip.trigger === "item" ? "cross" : "line",
+        ...(typeof baseTooltip.axisPointer === "object" ? baseTooltip.axisPointer : {}),
+        lineStyle: {
+          color: pointerColor,
+          width: 1.4,
+          type: "dashed",
+          shadowBlur: isDark ? 8 : 0,
+          shadowColor: pointerColor,
+        },
+      },
+    },
+    animation: !reducedMotion,
+    animationDuration: reducedMotion ? 0 : 420,
+    animationDurationUpdate: reducedMotion ? 0 : 320,
+    animationEasing: "cubicOut",
+    animationEasingUpdate: "cubicOut",
+    series: enhancedSeries as EChartsOption["series"],
   };
 }
 
@@ -172,8 +405,17 @@ export function responsiveTimeAxisConfig(labels: string[], palette: ChartPalette
             endValue: count - 1,
             borderColor: palette.border,
             backgroundColor: "rgba(255,255,255,0.03)",
-            fillerColor: "rgba(225,59,69,0.18)",
-            handleStyle: { color: palette.gameAccent },
+            fillerColor: colorWithAlpha(palette.luminous.crimson, 0.22),
+            handleStyle: {
+              color: palette.luminous.crimson,
+              borderColor: palette.luminous.teal,
+              shadowBlur: 6,
+              shadowColor: colorWithAlpha(palette.luminous.crimson, 0.55),
+            },
+            dataBackground: {
+              lineStyle: { color: colorWithAlpha(palette.luminous.teal, 0.45), width: 1 },
+              areaStyle: { color: colorWithAlpha(palette.luminous.teal, 0.08) },
+            },
             textStyle: { color: palette.muted, fontSize: 10 },
           },
         ]

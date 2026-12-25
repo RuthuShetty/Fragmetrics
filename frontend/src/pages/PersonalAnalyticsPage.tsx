@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Activity,
   CheckCircle2,
@@ -8,7 +8,6 @@ import {
   FileText,
   FolderOpen,
   RotateCcw,
-  Sparkles,
   Trash2,
   UploadCloud,
   X,
@@ -81,6 +80,7 @@ export default function PersonalAnalyticsPage() {
   const { gameId, accentId, resolvedTheme } = useTheme();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [dragOver, setDragOver] = useState(false);
   const [uploadPct, setUploadPct] = useState<number>(0);
   const [uploading, setUploading] = useState(false);
@@ -149,6 +149,13 @@ export default function PersonalAnalyticsPage() {
   useEffect(() => {
     setInspectedMatch(null);
   }, [session?.dataset_id, isDemoMode]);
+
+  useEffect(() => {
+    if (searchParams.get("demo") === "1" && !isDemoMode && !demoLoading) {
+      setSearchParams({}, { replace: true });
+      void handleExploreDemo();
+    }
+  }, [searchParams, isDemoMode, demoLoading, setSearchParams]);
 
   const handleUpload = async (file: File) => {
     setError(null);
@@ -342,9 +349,9 @@ export default function PersonalAnalyticsPage() {
           smooth: 0.25,
           showSymbol: axis.showSymbols,
           symbol: "circle",
-          symbolSize: 6,
-          lineStyle: { color: "#E13B45", width: 2.2 },
-          itemStyle: { color: "#E13B45" },
+          symbolSize: 6.5,
+          lineStyle: { color: palette.luminous.crimson, width: 2.4 },
+          itemStyle: { color: palette.luminous.crimson },
           data: t.kd,
         },
         {
@@ -353,9 +360,9 @@ export default function PersonalAnalyticsPage() {
           smooth: 0.3,
           showSymbol: axis.showSymbols,
           symbol: "diamond",
-          symbolSize: 5,
-          lineStyle: { color: "#22D3C0", width: 2, type: "dashed" },
-          itemStyle: { color: "#22D3C0" },
+          symbolSize: 6,
+          lineStyle: { color: palette.luminous.teal, width: 2.2, type: "dashed" },
+          itemStyle: { color: palette.luminous.teal },
           data: t.rolling_3_kd,
         },
       ],
@@ -387,10 +394,10 @@ export default function PersonalAnalyticsPage() {
           smooth: 0.25,
           showSymbol: axis.showSymbols,
           symbol: "circle",
-          symbolSize: 6,
-          lineStyle: { color: "#3DD68C", width: 2.4 },
-          itemStyle: { color: "#3DD68C" },
-          areaStyle: { color: "rgba(61, 214, 140, 0.08)" },
+          symbolSize: 6.5,
+          lineStyle: { color: palette.luminous.green, width: 2.5 },
+          itemStyle: { color: palette.luminous.green },
+          areaStyle: { color: "rgba(52, 245, 153, 0.14)" },
           data: t.win_rate_rolling,
         },
       ],
@@ -422,9 +429,9 @@ export default function PersonalAnalyticsPage() {
           smooth: 0.25,
           showSymbol: axis.showSymbols,
           symbol: "circle",
-          symbolSize: 6,
-          lineStyle: { color: "#E13B45", width: 2.2 },
-          itemStyle: { color: "#E13B45" },
+          symbolSize: 6.5,
+          lineStyle: { color: palette.luminous.crimson, width: 2.4 },
+          itemStyle: { color: palette.luminous.crimson },
           data: t.kills,
         },
         ...(hasDeaths
@@ -435,9 +442,9 @@ export default function PersonalAnalyticsPage() {
                 smooth: 0.25,
                 showSymbol: axis.showSymbols,
                 symbol: "circle",
-                symbolSize: 5,
-                lineStyle: { color: "#22D3C0", width: 2, type: "dashed" as const },
-                itemStyle: { color: "#22D3C0" },
+                symbolSize: 5.5,
+                lineStyle: { color: palette.luminous.cyan, width: 2.2, type: "dashed" as const },
+                itemStyle: { color: palette.luminous.cyan },
                 data: t.deaths ?? [],
               },
             ]
@@ -477,9 +484,9 @@ export default function PersonalAnalyticsPage() {
                 smooth: 0.25,
                 showSymbol: axis.showSymbols,
                 symbol: "circle",
-                symbolSize: 6,
-                lineStyle: { color: "#F5B041", width: 2.2 },
-                itemStyle: { color: "#F5B041" },
+                symbolSize: 6.5,
+                lineStyle: { color: palette.luminous.amber, width: 2.4 },
+                itemStyle: { color: palette.luminous.amber },
                 data: t.damage,
               },
             ]
@@ -493,9 +500,9 @@ export default function PersonalAnalyticsPage() {
                 smooth: 0.25,
                 showSymbol: axis.showSymbols,
                 symbol: "diamond",
-                symbolSize: 5,
-                lineStyle: { color: "#22D3C0", width: 2 },
-                itemStyle: { color: "#22D3C0" },
+                symbolSize: 6,
+                lineStyle: { color: palette.luminous.teal, width: 2.3 },
+                itemStyle: { color: palette.luminous.teal },
                 data: t.headshot_pct,
               },
             ]
@@ -530,10 +537,10 @@ export default function PersonalAnalyticsPage() {
           type: "line",
           smooth: 0.35,
           symbol: "circle",
-          symbolSize: 6,
-          lineStyle: { color: "#E13B45", width: 2.2 },
-          itemStyle: { color: "#E13B45" },
-          areaStyle: { color: "rgba(225, 59, 69, 0.14)" },
+          symbolSize: 6.5,
+          lineStyle: { color: palette.luminous.crimson, width: 2.5 },
+          itemStyle: { color: palette.luminous.crimson },
+          areaStyle: { color: "rgba(255, 59, 78, 0.16)" },
           data: dist.counts,
         },
       ],
@@ -574,8 +581,8 @@ export default function PersonalAnalyticsPage() {
         {
           name: "Damage vs K/D",
           type: "scatter",
-          symbolSize: 8,
-          itemStyle: { color: "#22D3C0", opacity: 0.85 },
+          symbolSize: 9,
+          itemStyle: { color: palette.luminous.teal, opacity: 0.9 },
           data: pts.map((pt) => [pt.damage, pt.kd, pt.label]),
         },
       ],
@@ -631,9 +638,9 @@ export default function PersonalAnalyticsPage() {
                 yAxisIndex: 0,
                 smooth: false,
                 symbol: "circle",
-                symbolSize: 9,
-                lineStyle: { color: "#E13B45", width: 2, type: "dotted" as const },
-                itemStyle: { color: "#E13B45" },
+                symbolSize: 9.5,
+                lineStyle: { color: palette.luminous.crimson, width: 2.2, type: "dotted" as const },
+                itemStyle: { color: palette.luminous.crimson },
                 data: maps.map((m) => m.win_rate),
               },
             ]
@@ -646,9 +653,9 @@ export default function PersonalAnalyticsPage() {
                 yAxisIndex: hasWr ? 1 : 0,
                 smooth: false,
                 symbol: "diamond",
-                symbolSize: 9,
-                lineStyle: { color: "#22D3C0", width: 2, type: "dashed" as const },
-                itemStyle: { color: "#22D3C0" },
+                symbolSize: 9.5,
+                lineStyle: { color: palette.luminous.teal, width: 2.2, type: "dashed" as const },
+                itemStyle: { color: palette.luminous.teal },
                 data: maps.map((m) => m.avg_kd),
               },
             ]
@@ -778,17 +785,6 @@ export default function PersonalAnalyticsPage() {
               >
                 <FolderOpen size={14} /> {uploading ? `Uploading ${uploadPct}%...` : "Browse CSV / XLSX"}
               </button>
-              {!isDemoMode && (
-                <button
-                  type="button"
-                  data-testid="explore-demo-btn"
-                  className="fm-btn"
-                  disabled={uploading || demoLoading}
-                  onClick={() => void handleExploreDemo()}
-                >
-                  <Sparkles size={14} /> {demoLoading ? "Loading Demo..." : "EXPLORE DEMO DATA"}
-                </button>
-              )}
             </div>
           </div>
 
@@ -1483,7 +1479,7 @@ export default function PersonalAnalyticsPage() {
           </div>
         </div>
       ) : (
-        <div className="fm-panel" style={{ padding: "26px", display: "grid", gap: "10px" }}>
+        <div className="fm-panel" style={{ padding: "26px", display: "grid", gap: "8px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "var(--game-primary)" }}>
             <Activity size={17} />
             <span className="mono" style={{ fontSize: "11px" }}>WAITING FOR STANDARDISED DATASET</span>
@@ -1492,24 +1488,10 @@ export default function PersonalAnalyticsPage() {
             Upload a VALORANT CSV or XLSX file above to begin.
           </div>
           <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)", maxWidth: "62ch" }}>
-            No synthetic or placeholder matches are preloaded automatically. All KPIs, progression
-            graphs, agent statistics, map win rates, and insights calculate live strictly from your
-            uploaded records — or choose Demo Mode below to explore with synthetic match history.
+            {demoLoading
+              ? "Loading synthetic Demo Mode dataset through the 9-stage ETL pipeline..."
+              : "No synthetic or placeholder matches are preloaded. All KPIs, progression graphs, agent statistics, map win rates, and insights calculate live strictly from your uploaded records."}
           </p>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", paddingTop: "6px", borderTop: "1px solid var(--border-subtle)" }}>
-            <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-primary)" }}>
-              Don&apos;t have a dataset? Explore with Demo Data.
-            </span>
-            <button
-              type="button"
-              data-testid="empty-explore-demo-btn"
-              className="fm-btn fm-btn-primary"
-              disabled={uploading || demoLoading}
-              onClick={() => void handleExploreDemo()}
-            >
-              <Sparkles size={14} /> {demoLoading ? "Loading Demo..." : "EXPLORE DEMO DATA"}
-            </button>
-          </div>
         </div>
       )}
     </div>

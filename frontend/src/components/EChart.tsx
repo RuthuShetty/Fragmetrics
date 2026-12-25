@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import * as echarts from "echarts";
 import type { EChartsOption } from "echarts";
 import { useTheme } from "../theme/ThemeProvider";
+import { applyLuminousChartTheme } from "../theme/echartsTheme";
 
 interface EChartProps {
   option: EChartsOption;
@@ -18,7 +19,7 @@ export function EChart({
 }: EChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<echarts.ECharts | null>(null);
-  const { reducedMotion } = useTheme();
+  const { reducedMotion, resolvedTheme } = useTheme();
 
   useEffect(() => {
     const el = containerRef.current;
@@ -49,15 +50,13 @@ export function EChart({
   useEffect(() => {
     const chart = instanceRef.current;
     if (!chart) return;
-    chart.setOption(
-      {
-        ...option,
-        animation: !reducedMotion,
-        animationDuration: reducedMotion ? 0 : 320,
-      },
-      { notMerge: true }
+    const styled = applyLuminousChartTheme(
+      option,
+      resolvedTheme === "dark",
+      reducedMotion
     );
-  }, [option, reducedMotion]);
+    chart.setOption(styled, { notMerge: true });
+  }, [option, reducedMotion, resolvedTheme]);
 
   return (
     <div

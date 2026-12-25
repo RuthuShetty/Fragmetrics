@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AuthProvider, useAuth } from "./state/AuthContext";
 import { DatasetProvider } from "./state/DatasetContext";
 import { AppShell } from "./app/AppShell";
+import { FragmetricsLogo } from "./components/GameEmblem";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import PersonalAnalyticsPage from "./pages/PersonalAnalyticsPage";
@@ -87,7 +88,15 @@ function ProtectedAppRoute({ children }: { children: ReactNode }) {
           fontSize: "12px",
         }}
       >
-        RESTORING SESSION...
+        <div style={{ display: "grid", justifyItems: "center", gap: "10px" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", color: "var(--text-primary)" }}>
+            <FragmetricsLogo size={42} />
+            <span className="display-font" style={{ fontSize: "16px", fontWeight: 700, letterSpacing: "0.08em" }}>
+              FRAGMETRICS
+            </span>
+          </div>
+          <span>RESTORING SESSION...</span>
+        </div>
       </div>
     );
   }

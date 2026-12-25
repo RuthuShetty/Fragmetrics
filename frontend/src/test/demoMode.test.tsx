@@ -189,7 +189,7 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
     expect(screen.getByTestId("probe-id")).toHaveTextContent("real-user-ds");
   });
 
-  it("prompts empty guests to Explore Demo Data, renders synthetic badge & metrics, and exits cleanly", async () => {
+  it("does not render removed demo prompt or button on empty state, keeps Demo Mode functional without sparkle icons, and exits cleanly", async () => {
     vi.spyOn(api, "fetchCanonicalFields").mockResolvedValue({ fields: [] });
     vi.spyOn(api, "fetchMyDatasets").mockResolvedValue({
       owner_email: null,
@@ -202,11 +202,12 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
     vi.spyOn(api, "queryDatasetAnalytics").mockResolvedValue(MOCK_DEMO_ANALYTICS);
     vi.spyOn(api, "deleteDatasetSession").mockResolvedValue({ deleted: true, dataset_id: "demo-ds-01" });
 
-    render(
+    // 1. Default empty state must NOT render removed prompt sentence or EXPLORE DEMO DATA button
+    const { unmount } = render(
       <ThemeProvider>
         <AuthProvider>
           <DatasetProvider>
-            <MemoryRouter>
+            <MemoryRouter initialEntries={["/app/personal-analytics"]}>
               <PersonalAnalyticsPage />
             </MemoryRouter>
           </DatasetProvider>
@@ -214,12 +215,28 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
       </ThemeProvider>
     );
 
-    expect(screen.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toBeInTheDocument();
-    const demoBtn = screen.getByTestId("empty-explore-demo-btn");
-    fireEvent.click(demoBtn);
+    expect(screen.queryByText(/Don't have a dataset\? Explore with Demo Data\./i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /EXPLORE DEMO DATA/i })).not.toBeInTheDocument();
+    unmount();
+
+    // 2. Demo Mode still activates, shows clean label without sparkle symbols, preserves section order, and exits cleanly
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <DatasetProvider>
+            <MemoryRouter initialEntries={["/app/personal-analytics?demo=1"]}>
+              <PersonalAnalyticsPage />
+            </MemoryRouter>
+          </DatasetProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    );
 
     await waitFor(() => {
-      expect(screen.getByTestId("demo-mode-badge")).toHaveTextContent("DEMO MODE — SYNTHETIC DATA");
+      const badge = screen.getByTestId("demo-mode-badge");
+      expect(badge).toHaveTextContent("DEMO MODE — SYNTHETIC DATA");
+      expect(badge.textContent).not.toMatch(/[✨✧]/);
+      expect(badge.querySelector("span svg")).toBeNull();
       expect(screen.getByText("238.4")).toBeInTheDocument();
       expect(screen.getByText(/72 matches \(40W \/ 32L\)/i)).toBeInTheDocument();
       expect(screen.getByTestId("agent-performance-analysis")).toBeInTheDocument();
@@ -245,7 +262,8 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
     fireEvent.click(screen.getByTestId("exit-demo-mode-btn"));
     await waitFor(() => {
       expect(screen.queryByTestId("demo-mode-badge")).not.toBeInTheDocument();
-      expect(screen.getByText(/Don't have a dataset\? Explore with Demo Data\./i)).toBeInTheDocument();
+      expect(screen.queryByText(/Don't have a dataset\? Explore with Demo Data\./i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /EXPLORE DEMO DATA/i })).not.toBeInTheDocument();
     });
   });
 
@@ -288,7 +306,7 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
       <ThemeProvider>
         <AuthProvider>
           <DatasetProvider>
-            <MemoryRouter>
+            <MemoryRouter initialEntries={["/app/personal-analytics?demo=1"]}>
               <PersonalAnalyticsPage />
             </MemoryRouter>
           </DatasetProvider>
@@ -296,7 +314,6 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
       </ThemeProvider>
     );
 
-    fireEvent.click(screen.getByTestId("empty-explore-demo-btn"));
     await waitFor(() => {
       expect(screen.getByTestId("agent-analysis-unavailable")).toHaveTextContent(
         /Agent-level analysis unavailable\. Map an agent column in your dataset to unlock agent performance insights\./i
