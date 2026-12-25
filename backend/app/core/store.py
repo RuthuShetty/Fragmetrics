@@ -24,7 +24,7 @@ class DatasetRecord:
     clean_df: Optional[pd.DataFrame] = None
     source: str = "user_upload"
     session_id: str = field(default_factory=lambda: str(uuid.uuid4())[:12])
-    owner_key: str = "guest:anon"
+    owner_key: str = ""
     owner_email: Optional[str] = None
     is_guest: bool = True
     uploaded_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
@@ -103,7 +103,7 @@ class DatasetStore:
         selected_sheet: Optional[str],
         raw_df: pd.DataFrame,
         session_id: Optional[str] = None,
-        owner_key: str = "guest:anon",
+        owner_key: str = "",
         owner_email: Optional[str] = None,
         is_guest: bool = True,
         source: str = "user_upload",
@@ -134,15 +134,8 @@ class DatasetStore:
 
     def get_authorized(self, dataset_id: str, owner_key: str, is_guest: bool) -> DatasetRecord:
         record = self.get(dataset_id)
-        if not record:
+        if not record or not owner_key or record.owner_key != owner_key or bool(record.is_guest) != bool(is_guest):
             raise HTTPException(status_code=404, detail="Dataset session not found.")
-        if not record.is_guest and record.owner_key != owner_key:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: you do not own this private dataset.",
-            )
-        if record.is_guest and not is_guest:
-            return record
         return record
 
     def list_for_owner(

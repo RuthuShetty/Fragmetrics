@@ -1,9 +1,19 @@
 """Character analytics, selection frequency, and duration-guarded playtime tests (VALORANT)."""
 
+import pytest
 from fastapi.testclient import TestClient
 from app.main import create_app
 
-client = TestClient(create_app())
+
+@pytest.fixture(autouse=True)
+def _guest_session_client():
+    global client
+    client = TestClient(create_app())
+    assert client.post("/api/auth/guest").status_code == 200
+    yield
+
+
+client: TestClient = TestClient(create_app())
 
 
 def test_character_analytics_with_duration_and_top_character() -> None:

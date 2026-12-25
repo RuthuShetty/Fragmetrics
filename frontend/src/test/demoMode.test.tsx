@@ -190,6 +190,10 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
   });
 
   it("renders a single sparkle-free EXPLORE DEMO DATA button next to Browse CSV / XLSX without the bottom prompt, loads analytics, and exits cleanly", async () => {
+    const guestSpy = vi.spyOn(api, "startGuestSession").mockResolvedValue({
+      session_token: "guest-tok",
+      session: { session_id: "sess-demo", mode: "guest", email: null, display_name: "Guest Analyst", email_verified: false },
+    });
     vi.spyOn(api, "fetchCanonicalFields").mockResolvedValue({ fields: [] });
     vi.spyOn(api, "fetchMyDatasets").mockResolvedValue({
       owner_email: null,
@@ -224,6 +228,7 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
     fireEvent.click(demoBtn);
 
     await waitFor(() => {
+      expect(guestSpy).toHaveBeenCalled();
       const badge = screen.getByTestId("demo-mode-badge");
       expect(badge).toHaveTextContent("DEMO MODE — SYNTHETIC DATA");
       expect(badge.textContent).not.toMatch(/[✨✧]/);
@@ -259,6 +264,10 @@ describe("Demo Mode Personal Analytics & Data Isolation", () => {
   });
 
   it("displays an informative unavailable message inside Agent Performance Analysis when agent column is missing while keeping other metrics working", async () => {
+    vi.spyOn(api, "startGuestSession").mockResolvedValue({
+      session_token: "guest-tok",
+      session: { session_id: "sess-demo", mode: "guest", email: null, display_name: "Guest Analyst", email_verified: false },
+    });
     vi.spyOn(api, "fetchCanonicalFields").mockResolvedValue({ fields: [] });
     vi.spyOn(api, "fetchMyDatasets").mockResolvedValue({
       owner_email: null,

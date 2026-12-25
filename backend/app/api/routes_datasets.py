@@ -143,12 +143,14 @@ def _populate_profile_and_suggestions(
 
 
 @router.get("/canonical-fields")
-def get_canonical_fields() -> dict:
+def get_canonical_fields(session_token: Optional[str] = Depends(resolve_request_session)) -> dict:
+    auth_store.resolve_session_owner(session_token)
     return {"fields": [f.model_dump() for f in CANONICAL_FIELDS]}
 
 
 @router.get("/postgres/status")
-def get_postgres_status() -> dict:
+def get_postgres_status(session_token: Optional[str] = Depends(resolve_request_session)) -> dict:
+    auth_store.resolve_session_owner(session_token)
     return postgres_repo.status()
 
 
@@ -193,8 +195,12 @@ def list_my_datasets(session_token: Optional[str] = Depends(resolve_request_sess
 
 
 @router.get("/template/{game_id}")
-def download_blank_template(game_id: str) -> Response:
+def download_blank_template(
+    game_id: str,
+    session_token: Optional[str] = Depends(resolve_request_session),
+) -> Response:
     """Return an empty header-only CSV schema template for VALORANT."""
+    auth_store.resolve_session_owner(session_token)
     gid = game_id.lower().strip()
     if gid not in TEMPLATE_HEADERS:
         raise HTTPException(status_code=404, detail=f"Unsupported game template: {game_id}")

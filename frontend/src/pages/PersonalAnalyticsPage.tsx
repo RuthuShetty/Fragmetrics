@@ -76,7 +76,7 @@ export default function PersonalAnalyticsPage() {
     createRequestSignal,
     isCurrentRequest,
   } = useDataset();
-  const { session: authSession } = useAuth();
+  const { session: authSession, continueAsGuest } = useAuth();
   const { gameId, accentId, resolvedTheme } = useTheme();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -174,6 +174,9 @@ export default function PersonalAnalyticsPage() {
     setActiveBusy(true);
     setUploadPct(12);
     try {
+      if (!authSession) {
+        await continueAsGuest();
+      }
       const ds = await uploadDatasetFileWithProgress(file, setUploadPct);
       setSession(ds, "valorant");
       setAnalytics(null, "valorant");
@@ -198,6 +201,9 @@ export default function PersonalAnalyticsPage() {
     setDemoLoading(true);
     setActiveBusy(true);
     try {
+      if (!authSession) {
+        await continueAsGuest();
+      }
       const ds = await loadDemoDataset();
       const an = await queryDatasetAnalytics(ds.dataset_id, { game_id: "valorant" });
       enterDemoMode(ds, an, "valorant");

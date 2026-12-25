@@ -1,11 +1,23 @@
 """Comprehensive tests for ingestion, profiling, mapping, validation, cleaning, metrics, analytics, and exports."""
 
+from io import BytesIO
 import io
 import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 from app.main import create_app
 
-client = TestClient(create_app())
+
+@pytest.fixture(autouse=True)
+def _guest_session_client():
+    global client
+    client = TestClient(create_app())
+    res = client.post("/api/auth/guest")
+    assert res.status_code == 200
+    yield
+
+
+client: TestClient = TestClient(create_app())
 
 
 def _upload_csv(filename: str, csv_text: str):

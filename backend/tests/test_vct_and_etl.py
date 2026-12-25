@@ -136,11 +136,11 @@ def test_etl_pipeline_intelligence_pdf_and_owner_isolation(tmp_path: Path) -> No
         assert xlsx_res.status_code == 200
         assert len(xlsx_res.content) > 500
 
-        # Owner isolation: User B & Guest are blocked (403 Forbidden) from User A's private dataset
-        assert client.get(f"/api/datasets/{ds_id}", headers={"X-FM-Session": sess_b}).status_code == 403
-        assert client.post(f"/api/analytics/{ds_id}/query", headers={"X-FM-Session": sess_b}, json={"game_id": "valorant"}).status_code == 403
-        assert client.get(f"/api/datasets/{ds_id}").status_code == 403
-        assert client.delete(f"/api/datasets/{ds_id}", headers={"X-FM-Session": sess_b}).status_code == 403
+        # Owner isolation: User B & anonymous client cannot access User A's private dataset
+        assert client.get(f"/api/datasets/{ds_id}", headers={"X-FM-Session": sess_b}).status_code == 404
+        assert client.post(f"/api/analytics/{ds_id}/query", headers={"X-FM-Session": sess_b}, json={"game_id": "valorant"}).status_code == 404
+        assert client.get(f"/api/datasets/{ds_id}").status_code == 401
+        assert client.delete(f"/api/datasets/{ds_id}", headers={"X-FM-Session": sess_b}).status_code == 404
 
 
 def test_postgres_repository_unconfigured_and_mocked_transaction() -> None:

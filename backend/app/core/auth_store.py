@@ -1453,16 +1453,34 @@ class AuthStore:
         return {"status": "logged_out"}
 
     def resolve_session_owner(
-        self, token: Optional[str], settings: Optional[Settings] = None
+        self,
+        token: Optional[str],
+        refresh_token: Optional[str] = None,
+        settings: Optional[Settings] = None,
     ) -> Tuple[str, Optional[str], bool]:
-        """Return (owner_key, owner_email, is_guest) from X-FM-Session header."""
-        status = self.get_status(token, settings=settings)
+        """Require a valid guest or authenticated session and return (owner_key, owner_email, is_guest)."""
+        status = self.get_status(token, refresh_token=refresh_token, settings=settings)
+        if status.get("session_expired"):
+            raise HTTPException(
+                status_code=401,
+                detail="Session expired. Please sign in or start a new guest session.",
+            )
         sess = status.get("session")
-        if sess and sess.get("mode") == "authenticated" and sess.get("email"):
+        if not sess:
+            raise HTTPException(
+                status_code=401,
+                detail="Active account or Guest session required.",
+            )
+        if sess.get("mode") == "authenticated" and sess.get("email"):
             email = str(sess["email"]).lower().strip()
             return f"user:{email}", email, False
-        guest_id = token.strip()[:24] if token and token.strip() else "anon"
-        return f"guest:{guest_id}", None, True
+        sid = str(sess.get("session_id") or "").strip()
+        if not sid:
+            raise HTTPException(
+                status_code=401,
+                detail="Active account or Guest session required.",
+            )
+        return f"guest:{sid}", None, True
 
     def _require_authenticated_email(
         self, token: Optional[str], settings: Optional[Settings] = None

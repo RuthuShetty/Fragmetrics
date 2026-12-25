@@ -1,10 +1,20 @@
 """Strict VALORANT-only role registry and dataset role validation tests."""
 
+import pytest
 from fastapi.testclient import TestClient
 from app.core.roles import GAME_ROLES, get_roles_for_game
 from app.main import create_app
 
-client = TestClient(create_app())
+
+@pytest.fixture(autouse=True)
+def _guest_session_client():
+    global client
+    client = TestClient(create_app())
+    assert client.post("/api/auth/guest").status_code == 200
+    yield
+
+
+client: TestClient = TestClient(create_app())
 
 
 def test_strict_valorant_role_registry() -> None:
