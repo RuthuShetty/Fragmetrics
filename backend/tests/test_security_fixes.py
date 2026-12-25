@@ -272,3 +272,62 @@ def test_3_login_rate_limiting_per_account_per_ip_and_antispoof(tmp_path: Path, 
         assert r_other_ip.status_code == 401
 
 
+def test_4_unverified_signup_password_cannot_overwrite_until_verified(tmp_path: Path) -> None:
+    import sqlite3
+
+    cfg = _dev_settings(tmp_path)
+    test_auth = AuthStore(db_path=tmp_path / "pw_bind_auth.db")
+
+    # Case A: Owner signs up, attacker re-registers unverified email with a different password
+    reg1 = test_auth.register("signup@example.com", "OwnerPass1", "OwnerPass1", settings=cfg)
+    code1 = reg1["dev_only_verification_code"]
+
+    with sqlite3.connect(str(tmp_path / "pw_bind_auth.db")) as conn:
+        orig_row = conn.execute(
+            "SELECT password_hash, password_salt FROM users WHERE email = ?",
+            ("signup@example.com",),
+        ).fetchone()
+        conn.execute("UPDATE verification_codes SET created_at = created_at - 30")
+        conn.commit()
+
+    reg2 = test_auth.register("signup@example.com", "AttackerPass9", "AttackerPass9", settings=cfg)
+    code2 = reg2["dev_only_verification_code"]
+    assert code2 != code1
+
+    # DB user password MUST NOT be overwritten before verification!
+    with sqlite3.connect(str(tmp_path / "pw_bind_auth.db")) as conn:
+        after_row = conn.execute(
+            "SELECT password_hash, password_salt FROM users WHERE email = ?",
+            ("signup@example.com",),
+        ).fetchone()
+        conn.execute("UPDATE verification_codes SET created_at = created_at - 30")
+        conn.commit()
+    assert after_row == orig_row
+
+    # Older code1 must stop working
+    try:
+        test_auth.verify_email("signup@example.com", code1, settings=cfg)
+        assert False, "Older verification code must fail"
+    except Exception as exc:
+        assert getattr(exc, "status_code", None) == 400
+
+    # Owner requests resend_code and verifies -> OwnerPass1 still works, AttackerPass9 does not
+    res3 = test_auth.resend_code("signup@example.com", settings=cfg)
+    code3 = res3["dev_only_verification_code"]
+    test_auth.verify_email("signup@example.com", code3, settings=cfg)
+    login_ok = test_auth.login("signup@example.com", "OwnerPass1", settings=cfg)
+    assert login_ok["session"]["email"] == "signup@example.com"
+
+    # Case B: Re-registering and verifying WITH the newly issued code applies the new password
+    r_b1 = test_auth.register("second@example.com", "FirstPass1", "FirstPass1", settings=cfg)
+    assert r_b1["dev_only_verification_code"]
+    with sqlite3.connect(str(tmp_path / "pw_bind_auth.db")) as conn:
+        conn.execute("UPDATE verification_codes SET created_at = created_at - 30 WHERE email = ?", ("second@example.com",))
+        conn.commit()
+    r_b2 = test_auth.register("second@example.com", "SecondPass2", "SecondPass2", settings=cfg)
+    c_b2 = r_b2["dev_only_verification_code"]
+    test_auth.verify_email("second@example.com", c_b2, settings=cfg)
+    assert test_auth.login("second@example.com", "SecondPass2", settings=cfg)["session"]["email"] == "second@example.com"
+
+
+

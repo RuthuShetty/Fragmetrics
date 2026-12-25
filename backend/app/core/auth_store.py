@@ -541,6 +541,12 @@ class AuthStore:
         if "attempts" not in ch_cols:
             conn.execute("ALTER TABLE two_factor_challenges ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
 
+        vc_cols = {r[1] for r in conn.execute("PRAGMA table_info(verification_codes)").fetchall()}
+        if "pending_password_hash" not in vc_cols:
+            conn.execute("ALTER TABLE verification_codes ADD COLUMN pending_password_hash TEXT")
+        if "pending_password_salt" not in vc_cols:
+            conn.execute("ALTER TABLE verification_codes ADD COLUMN pending_password_salt TEXT")
+
         sess_cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "session_id" not in sess_cols:
             conn.execute("ALTER TABLE sessions ADD COLUMN session_id TEXT")
@@ -619,6 +625,8 @@ class AuthStore:
         email: str,
         purpose: str,
         bypass_cooldown: bool = False,
+        pending_password_hash: Optional[str] = None,
+        pending_password_salt: Optional[str] = None,
     ) -> Dict[str, Optional[str]]:
         now_ts = _now_ts()
 
@@ -666,10 +674,10 @@ class AuthStore:
         )
         conn.execute(
             """
-            INSERT INTO verification_codes (email, purpose, code_hash, expires_at, attempts, consumed, created_at)
-            VALUES (?, ?, ?, ?, 0, 0, ?)
+            INSERT INTO verification_codes (email, purpose, code_hash, expires_at, attempts, consumed, created_at, pending_password_hash, pending_password_salt)
+            VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?)
             """,
-            (email, purpose, code_hash, expires_at, now_ts),
+            (email, purpose, code_hash, expires_at, now_ts, pending_password_hash, pending_password_salt),
         )
         conn.commit()
 
@@ -719,14 +727,14 @@ class AuthStore:
         email: str,
         purpose: str,
         raw_code: str,
-    ) -> None:
+    ) -> Dict[str, Any]:
         code = raw_code.strip()
         if not code.isdigit() or len(code) != 6:
             raise HTTPException(status_code=400, detail="Enter the 6-digit verification code.")
 
         row = conn.execute(
             """
-            SELECT id, code_hash, expires_at, attempts FROM verification_codes
+            SELECT id, code_hash, expires_at, attempts, pending_password_hash, pending_password_salt FROM verification_codes
             WHERE email = ? AND purpose = ? AND consumed = 0
             ORDER BY id DESC LIMIT 1
             """,
@@ -783,6 +791,10 @@ class AuthStore:
 
         conn.execute("UPDATE verification_codes SET consumed = 1 WHERE id = ?", (row["id"],))
         conn.commit()
+        return {
+            "pending_password_hash": row["pending_password_hash"],
+            "pending_password_salt": row["pending_password_salt"],
+        }
 
     def _create_session(
         self,
@@ -1047,14 +1059,17 @@ class AuthStore:
                     detail="An account with this email address already exists. Sign in instead.",
                 )
 
-            delivery = self._issue_code(conn, cfg, norm_email, "register", bypass_cooldown=existing is None)
+            delivery = self._issue_code(
+                conn,
+                cfg,
+                norm_email,
+                "register",
+                bypass_cooldown=existing is None,
+                pending_password_hash=pwd_hash,
+                pending_password_salt=pwd_salt,
+            )
             now_iso = _now().isoformat()
-            if existing:
-                conn.execute(
-                    "UPDATE users SET password_hash = ?, password_salt = ?, created_at = ? WHERE email = ?",
-                    (pwd_hash, pwd_salt, now_iso, norm_email),
-                )
-            else:
+            if not existing:
                 conn.execute(
                     "INSERT INTO users (email, password_hash, password_salt, is_verified, created_at) VALUES (?, ?, ?, 0, ?)",
                     (norm_email, pwd_hash, pwd_salt, now_iso),
@@ -1078,11 +1093,19 @@ class AuthStore:
             if not user:
                 raise HTTPException(status_code=404, detail="No pending registration found for this email.")
 
-            self._verify_code(conn, cfg, norm_email, "register", code)
-            conn.execute(
-                "UPDATE users SET is_verified = 1, verified_at = ? WHERE email = ?",
-                (_now().isoformat(), norm_email),
-            )
+            verified_meta = self._verify_code(conn, cfg, norm_email, "register", code)
+            p_hash = verified_meta.get("pending_password_hash")
+            p_salt = verified_meta.get("pending_password_salt")
+            if p_hash and p_salt:
+                conn.execute(
+                    "UPDATE users SET is_verified = 1, verified_at = ?, password_hash = ?, password_salt = ? WHERE email = ?",
+                    (_now().isoformat(), p_hash, p_salt, norm_email),
+                )
+            else:
+                conn.execute(
+                    "UPDATE users SET is_verified = 1, verified_at = ? WHERE email = ?",
+                    (_now().isoformat(), norm_email),
+                )
             conn.commit()
             display_name = norm_email.split("@", 1)[0]
             return self._create_session(conn, "authenticated", display_name, email=norm_email, email_verified=True)

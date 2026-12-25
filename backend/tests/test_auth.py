@@ -518,7 +518,9 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
             expires_at INTEGER NOT NULL,
             attempts INTEGER NOT NULL DEFAULT 0,
             consumed INTEGER NOT NULL DEFAULT 0,
-            created_at INTEGER NOT NULL
+            created_at INTEGER NOT NULL,
+            pending_password_hash TEXT,
+            pending_password_salt TEXT
         );
         CREATE TABLE fm_sessions (
             token TEXT PRIMARY KEY,
