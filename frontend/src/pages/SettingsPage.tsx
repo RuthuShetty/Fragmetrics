@@ -1583,7 +1583,7 @@ export default function SettingsPage() {
               FRAGMETRICS PLATFORM DOCUMENTATION
             </div>
             <div>
-              <strong>Supported Upload Formats:</strong> CSV and multi-sheet XLSX files (up to 100 MB). Granularities include Match-level, Player-match-level, Round-level, and Event-level schemas.
+              <strong>Supported Upload Formats:</strong> CSV and multi-sheet XLSX files (up to 4 MB). Granularities include Match-level, Player-match-level, Round-level, and Event-level schemas.
             </div>
             <div>
               <strong>9-Stage ETL Pipeline:</strong> Upload → Extract → Profile → Validate → Clean → Transform → Standardise → Load → Analyse. Missing values remain NULL/NaN cleanly without zero-imputation.

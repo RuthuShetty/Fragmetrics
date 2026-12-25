@@ -1,8 +1,9 @@
 """Dataset upload, ownership, ETL execution, cleaning preview, PostgreSQL persistence, and export routes."""
 
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from app.api.routes_auth import has_refresh_session_cookie, resolve_request_session
 
@@ -268,8 +269,47 @@ def create_demo_dataset(
     return _serialize_record(record)
 
 
+async def _read_upload_limited(
+    file: UploadFile, max_bytes: int, max_mb: int, request: Request
+) -> bytes:
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            # Allow modest multipart boundary/header framing overhead (64 KB)
+            if int(content_length) > max_bytes + 65_536:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File exceeds maximum allowed size of {max_mb} MB.",
+                )
+        except ValueError:
+            pass
+
+    if getattr(file, "size", None) is not None and int(file.size) > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File exceeds maximum allowed size of {max_mb} MB.",
+        )
+
+    chunks: list[bytes] = []
+    total = 0
+    chunk_size = 65_536
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds maximum allowed size of {max_mb} MB.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @router.post("/upload")
 async def upload_dataset(
+    request: Request,
     file: UploadFile = File(...),
     sheet_name: Optional[str] = Query(default=None),
     game_id: Optional[str] = Query(default=None),
@@ -282,37 +322,36 @@ async def upload_dataset(
     owner_key, owner_email, is_guest = auth_store.resolve_session_owner(session_token, has_refresh_cookie=has_refresh)
     settings = get_settings()
     filename = file.filename or "uploaded_dataset.csv"
-    raw_bytes = await file.read()
-
-    if len(raw_bytes) > settings.max_upload_bytes:
-        raise HTTPException(
-            status_code=413,
-            detail=f"File exceeds maximum allowed size of {settings.max_upload_mb} MB.",
-        )
-
-    try:
-        df, sheets, chosen_sheet = read_uploaded_dataset(
-            filename=filename, raw_bytes=raw_bytes, sheet_name=sheet_name
-        )
-    except FileIngestionError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    record = dataset_store.create(
-        filename=filename,
-        file_size_bytes=len(raw_bytes),
-        raw_bytes=raw_bytes,
-        sheet_names=sheets,
-        selected_sheet=chosen_sheet,
-        raw_df=df,
-        owner_key=owner_key,
-        owner_email=owner_email,
-        is_guest=is_guest,
+    raw_bytes = await _read_upload_limited(
+        file, settings.max_upload_bytes, settings.max_upload_mb, request
     )
-    _populate_profile_and_suggestions(
-        record, forced_game_id=game_id.lower().strip() if game_id else None
-    )
-    dataset_store.persist(record)
-    return _serialize_record(record)
+
+    def _parse_and_store() -> dict:
+        try:
+            df, sheets, chosen_sheet = read_uploaded_dataset(
+                filename=filename, raw_bytes=raw_bytes, sheet_name=sheet_name
+            )
+        except FileIngestionError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        record = dataset_store.create(
+            filename=filename,
+            file_size_bytes=len(raw_bytes),
+            raw_bytes=raw_bytes,
+            sheet_names=sheets,
+            selected_sheet=chosen_sheet,
+            raw_df=df,
+            owner_key=owner_key,
+            owner_email=owner_email,
+            is_guest=is_guest,
+        )
+        _populate_profile_and_suggestions(
+            record, forced_game_id=game_id.lower().strip() if game_id else None
+        )
+        dataset_store.persist(record)
+        return _serialize_record(record)
+
+    return await run_in_threadpool(_parse_and_store)
 
 
 @router.get("/{dataset_id}")

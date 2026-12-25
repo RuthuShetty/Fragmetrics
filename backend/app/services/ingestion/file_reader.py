@@ -11,6 +11,8 @@ class FileIngestionError(Exception):
 
 
 SUPPORTED_EXTENSIONS = (".csv", ".xlsx")
+MAX_XLSX_ROWS = 25_000
+MAX_XLSX_COLS = 100
 
 
 def read_uploaded_dataset(
@@ -86,7 +88,20 @@ def _read_xlsx_bytes(
                 target_sheet = sheets[0]
 
         ws = wb[target_sheet]
-        rows = list(ws.iter_rows(values_only=True))
+        rows: List[Tuple] = []
+        for idx, row in enumerate(
+            ws.iter_rows(max_row=MAX_XLSX_ROWS + 1, max_col=MAX_XLSX_COLS + 1, values_only=True),
+            start=1,
+        ):
+            if row and len(row) > MAX_XLSX_COLS and any(c is not None and str(c).strip() != "" for c in row[MAX_XLSX_COLS:]):
+                raise FileIngestionError(
+                    f"Worksheet '{target_sheet}' exceeds the maximum column limit ({MAX_XLSX_COLS} columns)."
+                )
+            if idx > MAX_XLSX_ROWS and row and any(c is not None and str(c).strip() != "" for c in row):
+                raise FileIngestionError(
+                    f"Worksheet '{target_sheet}' exceeds the maximum row limit ({MAX_XLSX_ROWS:,} rows)."
+                )
+            rows.append(row[:MAX_XLSX_COLS])
     finally:
         wb.close()
 

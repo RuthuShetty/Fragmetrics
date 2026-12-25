@@ -165,8 +165,8 @@ export default function PersonalAnalyticsPage() {
       setError("Unsupported file format. Please upload a .csv or .xlsx VALORANT dataset.");
       return;
     }
-    if (file.size > 100 * 1024 * 1024) {
-      setError("File exceeds the 100 MB upload limit.");
+    if (file.size > 4 * 1024 * 1024) {
+      setError("File exceeds the 4 MB upload limit.");
       return;
     }
 
@@ -760,7 +760,7 @@ export default function PersonalAnalyticsPage() {
                     : "Drop VALORANT CSV or XLSX Dataset Here"}
                 </div>
                 <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "3px" }}>
-                  CSV or multi-sheet XLSX · Max 100 MB ·{" "}
+                  CSV or multi-sheet XLSX · Max 4 MB ·{" "}
                   {isDemoMode
                     ? "Currently exploring synthetic Demo Data — uploading transitions straight to your personal data"
                     : authSession?.mode === "authenticated"

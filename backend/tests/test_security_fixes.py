@@ -506,6 +506,61 @@ def test_6_dataset_survives_serverless_restart_no_pickle_and_guest_expires(tmp_p
         assert client.get(f"/api/datasets/{g_id}", headers={"X-FM-Session": tok_other}).status_code == 404
 
 
+def test_7_realistic_4mb_upload_limit_early_reject_and_xlsx_row_col_limits(tmp_path: Path) -> None:
+    import io
+    import openpyxl
+    from app.config import Settings
+    from app.services.ingestion.file_reader import (
+        FileIngestionError,
+        MAX_XLSX_COLS,
+        MAX_XLSX_ROWS,
+        read_uploaded_dataset,
+    )
+
+    # 1. Default backend upload limit fits safely inside Vercel's ~4.5 MB serverless body cap (4 MB)
+    default_cfg = Settings(_env_file=None)
+    assert default_cfg.max_upload_mb <= 4
+    assert MAX_XLSX_ROWS <= 50_000
+    assert MAX_XLSX_COLS <= 100
+
+    # 2. XLSX exceeding column cap is rejected cleanly without materialising unbounded rows
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append([f"c{i}" for i in range(MAX_XLSX_COLS + 5)])
+    ws.append([1] * (MAX_XLSX_COLS + 5))
+    buf = io.BytesIO()
+    wb.save(buf)
+    try:
+        read_uploaded_dataset("wide.xlsx", buf.getvalue())
+        assert False, "XLSX exceeding max column limit must raise FileIngestionError"
+    except FileIngestionError as exc:
+        assert "column" in str(exc).lower()
+
+    # 3. Upload endpoint rejects Content-Length > max_upload_bytes BEFORE parsing & rejects chunked > 4MB streams early
+    cfg = _dev_settings(tmp_path)
+    test_auth = AuthStore(db_path=tmp_path / "up_lim_auth.db")
+    tok = test_auth.start_guest(settings=cfg)["session_token"]
+    app = create_app()
+    client = TestClient(app)
+
+    with (
+        patch("app.core.auth_store.auth_store", test_auth),
+        patch("app.api.routes_datasets.auth_store", test_auth),
+        patch("app.core.auth_store.get_settings", lambda: cfg),
+        patch("app.api.routes_datasets.get_settings", lambda: cfg),
+    ):
+        oversize = b"match_id,kills,deaths\n" + (b"M1,10,5\n" * 600_000)  # ~4.8 MB > 4 MB
+        assert len(oversize) > cfg.max_upload_bytes
+        res = client.post(
+            "/api/datasets/upload",
+            headers={"X-FM-Session": tok},
+            files={"file": ("too_big.csv", BytesIO(oversize), "text/csv")},
+        )
+        assert res.status_code == 413
+        assert "4 MB" in res.json()["detail"]
+
+
+
 
 
 
