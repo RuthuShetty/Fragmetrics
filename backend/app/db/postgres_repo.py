@@ -373,6 +373,29 @@ class PostgresRepository:
             logger.exception("Failed listing PostgreSQL datasets for owner")
             return []
 
+    def delete_dataset(
+        self,
+        dataset_id: str,
+        owner_key: str,
+        settings: Optional[Settings] = None,
+    ) -> Dict[str, Any]:
+        cfg = settings or get_settings()
+        if not cfg.postgres_configured:
+            return {"configured": False, "deleted": False, "error": False}
+        try:
+            with self._get_conn(cfg) as conn:
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "DELETE FROM fm_datasets WHERE dataset_id = %s AND owner_key = %s",
+                            (dataset_id, owner_key),
+                        )
+                        deleted = (cur.rowcount or 0) > 0
+            return {"configured": True, "deleted": deleted, "error": False}
+        except Exception:
+            logger.exception("Failed deleting PostgreSQL dataset %s", dataset_id)
+            return {"configured": True, "deleted": False, "error": True}
+
     def get_user_preferences(
         self, email: str, settings: Optional[Settings] = None
     ) -> Optional[Dict[str, Any]]:

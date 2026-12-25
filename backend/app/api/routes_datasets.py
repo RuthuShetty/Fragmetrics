@@ -486,6 +486,20 @@ def delete_dataset(
     session_token: Optional[str] = Depends(resolve_request_session),
 ) -> dict:
     owner_key, _, is_guest = auth_store.resolve_session_owner(session_token)
-    record = dataset_store.get_authorized(dataset_id, owner_key, is_guest)
-    dataset_store.delete(record.dataset_id)
+    record = dataset_store.get(dataset_id)
+    if record is not None:
+        if not owner_key or record.owner_key != owner_key or bool(record.is_guest) != bool(is_guest):
+            raise HTTPException(status_code=404, detail="Dataset session not found.")
+
+    pg_res = postgres_repo.delete_dataset(dataset_id, owner_key)
+    if pg_res.get("error"):
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to delete dataset from persistent database.",
+        )
+
+    mem_deleted = dataset_store.delete(dataset_id) if record is not None else False
+    pg_deleted = bool(pg_res.get("deleted"))
+    if not mem_deleted and not pg_deleted:
+        raise HTTPException(status_code=404, detail="Dataset session not found.")
     return {"deleted": True, "dataset_id": dataset_id}

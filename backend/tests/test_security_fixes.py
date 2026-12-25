@@ -128,3 +128,93 @@ def test_1_anonymous_blocked_and_guest_owner_isolated_across_refresh(tmp_path: P
             == 401
         )
         assert client_anon.delete(f"/api/datasets/{ds_id}").status_code == 401
+
+
+def test_2_delete_removes_postgres_dataset_and_db_only_rows(tmp_path: Path) -> None:
+    from unittest.mock import MagicMock
+
+    cfg = Settings(
+        _env_file=None,
+        app_env="development",
+        auth_secret_key="test-sec-key-for-suite",
+        auth_db_path=str(tmp_path / "pg_del_auth.db"),
+        database_url="",
+        smtp_host="",
+        smtp_from_email="",
+    )
+    test_auth = AuthStore(db_path=tmp_path / "pg_del_auth.db")
+    reg_a = test_auth.register("owner@example.com", "Valorant123", "Valorant123", settings=cfg)
+    tok_a = test_auth.verify_email("owner@example.com", reg_a["dev_only_verification_code"], settings=cfg)["session_token"]
+    reg_b = test_auth.register("other@example.com", "Valorant123", "Valorant123", settings=cfg)
+    tok_b = test_auth.verify_email("other@example.com", reg_b["dev_only_verification_code"], settings=cfg)["session_token"]
+
+    test_ds_store = DatasetStore()
+    app = create_app()
+    client = TestClient(app)
+
+    pg_cfg = Settings(
+        _env_file=None,
+        app_env="development",
+        auth_secret_key="test-sec-key-for-suite",
+        auth_db_path=str(tmp_path / "pg_del_auth.db"),
+        database_url="postgresql://user:pass@localhost:5432/fragmetrics",
+        smtp_host="",
+        smtp_from_email="",
+    )
+
+    from app.db.postgres_repo import PostgresRepository
+
+    repo = PostgresRepository()
+    mock_conn = MagicMock()
+    mock_cur = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    mock_conn.transaction.return_value.__enter__.return_value = mock_conn
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+
+    def fake_execute(sql: str, params=()):
+        sql_u = sql.upper()
+        if "DELETE FROM FM_DATASETS" in sql_u:
+            ds_p, owner_p = params
+            mock_cur.rowcount = 1 if (ds_p == "pgonly123" and owner_p == "user:owner@example.com") else 0
+        else:
+            mock_cur.rowcount = 0
+        return mock_cur
+
+    mock_cur.execute.side_effect = fake_execute
+
+    with (
+        patch("app.core.auth_store.auth_store", test_auth),
+        patch("app.api.routes_datasets.auth_store", test_auth),
+        patch("app.api.routes_datasets.dataset_store", test_ds_store),
+        patch("app.api.routes_datasets.postgres_repo", repo),
+        patch("app.core.auth_store.get_settings", lambda: cfg),
+        patch("app.db.postgres_repo.get_settings", lambda: pg_cfg),
+        patch("psycopg.connect", return_value=mock_conn),
+    ):
+        # Other user cannot delete DB-only row -> 404
+        res_other = client.delete("/api/datasets/pgonly123", headers={"X-FM-Session": tok_b})
+        assert res_other.status_code == 404
+
+        # Owner CAN delete DB-only row even when not in memory -> 200
+        res_owner = client.delete("/api/datasets/pgonly123", headers={"X-FM-Session": tok_a})
+        assert res_owner.status_code == 200
+        assert res_owner.json() == {"deleted": True, "dataset_id": "pgonly123"}
+
+        # If PostgreSQL delete fails, endpoint must not report deleted=True
+        mock_cur.execute.side_effect = RuntimeError("pg down")
+        import pandas as pd
+
+        rec = test_ds_store.create(
+            filename="inmem.csv",
+            file_size_bytes=12,
+            raw_bytes=b"a,b\n1,2\n",
+            sheet_names=[],
+            selected_sheet=None,
+            raw_df=pd.DataFrame([{"a": 1, "b": 2}]),
+            owner_key="user:owner@example.com",
+            owner_email="owner@example.com",
+            is_guest=False,
+        )
+        res_fail = client.delete(f"/api/datasets/{rec.dataset_id}", headers={"X-FM-Session": tok_a})
+        assert res_fail.status_code == 503
+
