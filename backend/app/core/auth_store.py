@@ -749,48 +749,68 @@ class AuthStore:
 
         now_ts = _now_ts()
         if now_ts > int(row["expires_at"]):
-            conn.execute("UPDATE verification_codes SET consumed = 1 WHERE id = ?", (row["id"],))
+            conn.execute(
+                "UPDATE verification_codes SET consumed = 1 WHERE id = ? AND consumed = 0",
+                (row["id"],),
+            )
             conn.commit()
             raise HTTPException(
                 status_code=400,
                 detail="Verification code has expired. Request a new code.",
             )
 
-        attempts = int(row["attempts"])
-        if attempts >= MAX_CODE_ATTEMPTS:
-            conn.execute("UPDATE verification_codes SET consumed = 1 WHERE id = ?", (row["id"],))
-            conn.commit()
-            raise HTTPException(
-                status_code=429,
-                detail="Too many failed verification attempts. Request a new code.",
-            )
-
         candidate_hash = hash_verification_code(settings, email, purpose, code)
         if not hmac.compare_digest(candidate_hash, row["code_hash"]):
-            new_attempts = attempts + 1
-            if new_attempts >= MAX_CODE_ATTEMPTS:
+            cur = conn.execute(
+                """
+                UPDATE verification_codes
+                SET attempts = attempts + 1,
+                    consumed = CASE WHEN attempts + 1 >= ? THEN 1 ELSE consumed END
+                WHERE id = ? AND consumed = 0 AND attempts < ?
+                """,
+                (MAX_CODE_ATTEMPTS, row["id"], MAX_CODE_ATTEMPTS),
+            )
+            if (cur.rowcount or 0) == 0:
                 conn.execute(
-                    "UPDATE verification_codes SET attempts = ?, consumed = 1 WHERE id = ?",
-                    (new_attempts, row["id"]),
+                    "UPDATE verification_codes SET consumed = 1 WHERE id = ? AND consumed = 0",
+                    (row["id"],),
                 )
                 conn.commit()
                 raise HTTPException(
                     status_code=429,
+                    detail="Too many failed verification attempts. Request a new code.",
+                )
+            updated = conn.execute(
+                "SELECT attempts, consumed FROM verification_codes WHERE id = ?",
+                (row["id"],),
+            ).fetchone()
+            conn.commit()
+            new_attempts = int(updated["attempts"]) if updated else MAX_CODE_ATTEMPTS
+            if new_attempts >= MAX_CODE_ATTEMPTS or (updated and bool(updated["consumed"])):
+                raise HTTPException(
+                    status_code=429,
                     detail="Too many incorrect codes. Code invalidated — request a new one.",
                 )
-            conn.execute(
-                "UPDATE verification_codes SET attempts = ? WHERE id = ?",
-                (new_attempts, row["id"]),
-            )
-            conn.commit()
             remaining = MAX_CODE_ATTEMPTS - new_attempts
             raise HTTPException(
                 status_code=400,
                 detail=f"Invalid verification code ({remaining} attempts remaining).",
             )
 
-        conn.execute("UPDATE verification_codes SET consumed = 1 WHERE id = ?", (row["id"],))
+        consume_cur = conn.execute(
+            """
+            UPDATE verification_codes
+            SET consumed = 1
+            WHERE id = ? AND consumed = 0 AND attempts < ? AND expires_at >= ?
+            """,
+            (row["id"], MAX_CODE_ATTEMPTS, now_ts),
+        )
         conn.commit()
+        if (consume_cur.rowcount or 0) == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Verification code already used, expired, or locked. Request a new code.",
+            )
         return {
             "pending_password_hash": row["pending_password_hash"],
             "pending_password_salt": row["pending_password_salt"],
@@ -1162,18 +1182,11 @@ class AuthStore:
         if len(norm) != 8:
             return False
         candidate_hash = _hash_recovery_code(cfg, email, norm)
-        rows = conn.execute(
-            "SELECT id, code_hash FROM recovery_codes WHERE email = ? AND used = 0",
-            (email,),
-        ).fetchall()
-        for r in rows:
-            if hmac.compare_digest(str(r["code_hash"]), candidate_hash):
-                conn.execute(
-                    "UPDATE recovery_codes SET used = 1, used_at = ? WHERE id = ?",
-                    (_now().isoformat(), r["id"]),
-                )
-                return True
-        return False
+        cur = conn.execute(
+            "UPDATE recovery_codes SET used = 1, used_at = ? WHERE email = ? AND code_hash = ? AND used = 0",
+            (_now().isoformat(), email, candidate_hash),
+        )
+        return (cur.rowcount or 0) == 1
 
     def _verify_totp_or_recovery(
         self,
@@ -1213,16 +1226,37 @@ class AuthStore:
         label: str = "Invalid 6-digit authenticator code.",
     ) -> None:
         now_ts = _now_ts()
-        prev_locked = int(user_row["totp_locked_until"] or 0)
-        base_attempts = 0 if (prev_locked and prev_locked <= now_ts) else int(user_row["totp_attempts"] or 0)
-        new_attempts = base_attempts + 1
-        if new_attempts >= MAX_2FA_ATTEMPTS:
-            lock_until = now_ts + TWO_FA_LOCKOUT_SECONDS
-            conn.execute(
-                "UPDATE users SET totp_attempts = ?, totp_locked_until = ? WHERE email = ?",
-                (new_attempts, lock_until, email),
-            )
+        lock_until = now_ts + TWO_FA_LOCKOUT_SECONDS
+        cur = conn.execute(
+            """
+            UPDATE users
+            SET totp_attempts = CASE
+                    WHEN totp_locked_until > 0 AND totp_locked_until <= ? THEN 1
+                    ELSE totp_attempts + 1
+                END,
+                totp_locked_until = CASE
+                    WHEN (CASE WHEN totp_locked_until > 0 AND totp_locked_until <= ? THEN 1 ELSE totp_attempts + 1 END) >= ?
+                    THEN ?
+                    ELSE 0
+                END
+            WHERE email = ? AND (totp_locked_until = 0 OR totp_locked_until <= ?)
+            """,
+            (now_ts, now_ts, MAX_2FA_ATTEMPTS, lock_until, email, now_ts),
+        )
+        if (cur.rowcount or 0) == 0:
             conn.commit()
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed 2FA attempts ({MAX_2FA_ATTEMPTS}/{MAX_2FA_ATTEMPTS}). Verification paused.",
+            )
+        updated = conn.execute(
+            "SELECT totp_attempts, totp_locked_until FROM users WHERE email = ?",
+            (email,),
+        ).fetchone()
+        conn.commit()
+        new_attempts = int(updated["totp_attempts"]) if updated else MAX_2FA_ATTEMPTS
+        locked_val = int(updated["totp_locked_until"]) if updated else lock_until
+        if locked_val > now_ts or new_attempts >= MAX_2FA_ATTEMPTS:
             raise HTTPException(
                 status_code=429,
                 detail=(
@@ -1230,11 +1264,6 @@ class AuthStore:
                     f"Verification paused for {TWO_FA_LOCKOUT_SECONDS // 60} minutes."
                 ),
             )
-        conn.execute(
-            "UPDATE users SET totp_attempts = ?, totp_locked_until = 0 WHERE email = ?",
-            (new_attempts, email),
-        )
-        conn.commit()
         remaining = MAX_2FA_ATTEMPTS - new_attempts
         raise HTTPException(
             status_code=status_code,
@@ -1472,17 +1501,15 @@ class AuthStore:
             self._assert_not_2fa_locked(user)
 
             if not self._verify_totp_or_recovery(conn, cfg, email, user["totp_secret"], cleaned_code):
-                ch_attempts = int(challenge["attempts"] or 0) + 1
-                if ch_attempts >= MAX_2FA_ATTEMPTS:
-                    conn.execute(
-                        "UPDATE two_factor_challenges SET attempts = ?, consumed = 1 WHERE token_hash = ?",
-                        (ch_attempts, token_hash),
-                    )
-                else:
-                    conn.execute(
-                        "UPDATE two_factor_challenges SET attempts = ? WHERE token_hash = ?",
-                        (ch_attempts, token_hash),
-                    )
+                conn.execute(
+                    """
+                    UPDATE two_factor_challenges
+                    SET attempts = attempts + 1,
+                        consumed = CASE WHEN attempts + 1 >= ? THEN 1 ELSE consumed END
+                    WHERE token_hash = ? AND consumed = 0 AND attempts < ?
+                    """,
+                    (MAX_2FA_ATTEMPTS, token_hash, MAX_2FA_ATTEMPTS),
+                )
                 self._record_2fa_failure(
                     conn,
                     email,
@@ -1491,8 +1518,17 @@ class AuthStore:
                     label="Invalid or already used authenticator / backup recovery code.",
                 )
 
+            consume_ch = conn.execute(
+                "UPDATE two_factor_challenges SET consumed = 1 WHERE token_hash = ? AND consumed = 0 AND expires_at >= ?",
+                (token_hash, now_ts),
+            )
+            if (consume_ch.rowcount or 0) == 0:
+                conn.rollback()
+                raise HTTPException(
+                    status_code=401,
+                    detail="Two-factor authentication challenge is invalid or already used. Sign in again.",
+                )
             self._reset_2fa_attempts(conn, email)
-            conn.execute("UPDATE two_factor_challenges SET consumed = 1 WHERE token_hash = ?", (token_hash,))
             display_name = email.split("@", 1)[0]
             return self._create_session(
                 conn,

@@ -567,6 +567,61 @@ def test_8_public_postgres_migrate_endpoint_removed() -> None:
     assert res.status_code in (404, 405)
 
 
+def test_9_atomic_recovery_code_single_use_and_attempt_limits(tmp_path: Path) -> None:
+    import sqlite3
+    from concurrent.futures import ThreadPoolExecutor
+    from app.core.auth_store import compute_totp
+
+    cfg = _dev_settings(tmp_path)
+    test_auth = AuthStore(db_path=tmp_path / "race_auth.db")
+    reg = test_auth.register("race@example.com", "Valorant123", "Valorant123", settings=cfg)
+    ver = test_auth.verify_email("race@example.com", reg["dev_only_verification_code"], settings=cfg)
+    tok = ver["session_token"]
+
+    setup = test_auth.setup_two_factor(tok, settings=cfg)
+    en = test_auth.enable_two_factor(tok, compute_totp(setup["secret"]), settings=cfg)
+    recovery = en["recovery_codes"][0]
+
+    # 1. Verify _consume_recovery_code checks rowcount on atomic UPDATE rather than SELECT-then-UPDATE
+    import inspect
+    consume_src = inspect.getsource(AuthStore._consume_recovery_code)
+    assert "rowcount" in consume_src, "_consume_recovery_code must check rowcount on atomic UPDATE"
+
+    verify_src = inspect.getsource(AuthStore._verify_code)
+    assert "rowcount" in verify_src, "_verify_code must use atomic UPDATE checking rowcount"
+
+    # 2. Simulate concurrent verification-code consumption: only 1 thread may verify a valid code
+    forgot = test_auth.forgot_password("race@example.com", settings=cfg)
+    reset_code = forgot["dev_only_verification_code"]
+
+    def try_reset(_i: int) -> bool:
+        try:
+            test_auth.reset_password("race@example.com", reset_code, "NewPass999", "NewPass999", settings=cfg)
+            return True
+        except Exception:
+            return False
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        outcomes = list(pool.map(try_reset, range(4)))
+    assert outcomes.count(True) == 1
+
+    # 3. Single recovery code used via concurrent login calls succeeds at most once
+    chal1 = test_auth.login("race@example.com", "NewPass999", settings=cfg)["challenge_token"]
+    chal2 = test_auth.login("race@example.com", "NewPass999", settings=cfg)["challenge_token"]
+
+    def try_rec(ch: str) -> bool:
+        try:
+            test_auth.verify_two_factor_login(ch, recovery, settings=cfg)
+            return True
+        except Exception:
+            return False
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        rec_outcomes = list(pool.map(try_rec, [chal1, chal2]))
+    assert rec_outcomes.count(True) == 1
+
+
+
 
 
 
