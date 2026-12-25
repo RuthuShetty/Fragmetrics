@@ -16,6 +16,15 @@ SESSION_COOKIE_NAME = "fm_session"
 REFRESH_COOKIE_NAME = "fm_refresh"
 
 
+def extract_trusted_client_ip(request: Request) -> str:
+    """Return client IP from Vercel-managed header when deployed on Vercel, else socket client host."""
+    if os.environ.get("VERCEL"):
+        vercel_ip = (request.headers.get("x-vercel-forwarded-for") or "").strip()
+        if vercel_ip:
+            return vercel_ip.split(",")[0].strip()[:64]
+    return (request.client.host if request.client else "") or "unknown"
+
+
 def resolve_request_session(
     x_fm_session: Optional[str] = Header(default=None),
     fm_session: Optional[str] = Cookie(default=None),
@@ -219,7 +228,14 @@ def resend_verification_code(body: EmailOnlyRequest) -> dict:
 @router.post("/login")
 def login_account(body: LoginRequest, request: Request, response: Response) -> dict:
     ua = request.headers.get("user-agent")
-    result = auth_store.login(body.email, body.password, totp_code=body.totp_code, user_agent=ua)
+    client_ip = extract_trusted_client_ip(request)
+    result = auth_store.login(
+        body.email,
+        body.password,
+        totp_code=body.totp_code,
+        user_agent=ua,
+        client_ip=client_ip,
+    )
     return _finalise_session_response(response, request, result)
 
 

@@ -553,6 +553,12 @@ def test_postgres_auth_routing_and_ephemeral_vercel_guard(tmp_path: Path, monkey
             consumed INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL
         );
+        CREATE TABLE fm_rate_limits (
+            rate_key TEXT PRIMARY KEY,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            window_start INTEGER NOT NULL,
+            locked_until INTEGER NOT NULL DEFAULT 0
+        );
         """
     )
 

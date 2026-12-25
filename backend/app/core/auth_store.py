@@ -41,6 +41,10 @@ CODE_HOURLY_LIMIT = 5
 MAX_CODE_ATTEMPTS = 5
 MAX_2FA_ATTEMPTS = 5
 TWO_FA_LOCKOUT_SECONDS = 300  # 5 minutes
+LOGIN_ATTEMPT_WINDOW_SECONDS = 900  # 15 minutes
+LOGIN_LOCKOUT_SECONDS = 900  # 15 minutes
+MAX_LOGIN_ATTEMPTS_ACCOUNT = 5
+MAX_LOGIN_ATTEMPTS_IP = 15
 ACCESS_TOKEN_TTL_SECONDS = 1800  # 30 minutes
 SESSION_TTL_DAYS = 7
 ROTATION_GRACE_SECONDS = 15
@@ -53,7 +57,7 @@ def _hash_refresh_token(raw_refresh: str) -> str:
     return hashlib.sha256(f"fm-refresh:{raw_refresh}".encode("utf-8")).hexdigest()
 
 _PG_TABLE_PATTERN = re.compile(
-    r"\b(users|verification_codes|sessions|recovery_codes|two_factor_challenges|user_preferences)\b"
+    r"\b(users|verification_codes|sessions|recovery_codes|two_factor_challenges|user_preferences|rate_limits)\b"
 )
 
 
@@ -510,6 +514,13 @@ class AuthStore:
                 attempts INTEGER NOT NULL DEFAULT 0,
                 consumed INTEGER NOT NULL DEFAULT 0,
                 created_at INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS rate_limits (
+                rate_key TEXT PRIMARY KEY,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                window_start INTEGER NOT NULL,
+                locked_until INTEGER NOT NULL DEFAULT 0
             );
             """
         )
@@ -1224,12 +1235,77 @@ class AuthStore:
         conn.commit()
         return raw_token
 
+    def _assert_rate_limit_not_locked(
+        self, conn: Any, keys: List[str], now_ts: int, label: str = "Too many attempts."
+    ) -> None:
+        for key in keys:
+            row = conn.execute(
+                "SELECT locked_until FROM rate_limits WHERE rate_key = ?",
+                (key,),
+            ).fetchone()
+            if row and int(row["locked_until"] or 0) > now_ts:
+                wait_s = int(row["locked_until"]) - now_ts
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"{label} Try again in {wait_s}s.",
+                )
+
+    def _record_rate_limit_attempt(
+        self,
+        conn: Any,
+        rate_key: str,
+        max_attempts: int,
+        window_seconds: int,
+        lockout_seconds: int,
+        now_ts: int,
+    ) -> Tuple[int, int]:
+        cutoff = now_ts - window_seconds
+        lock_target = now_ts + lockout_seconds
+        row = conn.execute(
+            """
+            INSERT INTO rate_limits (rate_key, attempts, window_start, locked_until)
+            VALUES (?, 1, ?, 0)
+            ON CONFLICT(rate_key) DO UPDATE SET
+                attempts = CASE
+                    WHEN rate_limits.window_start < ? OR (rate_limits.locked_until > 0 AND rate_limits.locked_until <= ?) THEN 1
+                    ELSE rate_limits.attempts + 1
+                END,
+                window_start = CASE
+                    WHEN rate_limits.window_start < ? OR (rate_limits.locked_until > 0 AND rate_limits.locked_until <= ?) THEN excluded.window_start
+                    ELSE rate_limits.window_start
+                END,
+                locked_until = CASE
+                    WHEN (CASE WHEN rate_limits.window_start < ? OR (rate_limits.locked_until > 0 AND rate_limits.locked_until <= ?) THEN 1 ELSE rate_limits.attempts + 1 END) >= ?
+                    THEN ?
+                    ELSE 0
+                END
+            RETURNING attempts, locked_until
+            """,
+            (
+                rate_key,
+                now_ts,
+                cutoff,
+                now_ts,
+                cutoff,
+                now_ts,
+                cutoff,
+                now_ts,
+                max_attempts,
+                lock_target,
+            ),
+        ).fetchone()
+        return int(row["attempts"]), int(row["locked_until"])
+
+    def _clear_rate_limit(self, conn: Any, rate_key: str) -> None:
+        conn.execute("DELETE FROM rate_limits WHERE rate_key = ?", (rate_key,))
+
     def login(
         self,
         email: str,
         password: str,
         totp_code: Optional[str] = None,
         user_agent: Optional[str] = None,
+        client_ip: Optional[str] = None,
         settings: Optional[Settings] = None,
     ) -> dict:
         cfg = settings or get_settings()
@@ -1237,13 +1313,57 @@ class AuthStore:
         if not password:
             raise HTTPException(status_code=400, detail="Enter your password.")
 
+        ip_clean = (client_ip or "").strip()[:64]
+        acct_key = f"login_acct:{norm_email}"
+        ip_key = f"login_ip:{ip_clean}" if ip_clean else None
+        limit_keys = [acct_key] + ([ip_key] if ip_key else [])
+
         with self._conn(cfg) as conn:
+            now_ts = _now_ts()
+            self._assert_rate_limit_not_locked(
+                conn,
+                limit_keys,
+                now_ts,
+                label="Too many failed sign-in attempts.",
+            )
+
             user = conn.execute(
                 "SELECT email, password_hash, password_salt, is_verified, totp_secret, totp_enabled, totp_attempts, totp_locked_until FROM users WHERE email = ?",
                 (norm_email,),
             ).fetchone()
             if not user or not verify_password(password, user["password_hash"], user["password_salt"]):
-                raise HTTPException(status_code=401, detail="Invalid email or password.")
+                acct_att, acct_locked = self._record_rate_limit_attempt(
+                    conn,
+                    acct_key,
+                    MAX_LOGIN_ATTEMPTS_ACCOUNT,
+                    LOGIN_ATTEMPT_WINDOW_SECONDS,
+                    LOGIN_LOCKOUT_SECONDS,
+                    now_ts,
+                )
+                ip_locked = 0
+                if ip_key:
+                    _, ip_locked = self._record_rate_limit_attempt(
+                        conn,
+                        ip_key,
+                        MAX_LOGIN_ATTEMPTS_IP,
+                        LOGIN_ATTEMPT_WINDOW_SECONDS,
+                        LOGIN_LOCKOUT_SECONDS,
+                        now_ts,
+                    )
+                conn.commit()
+                if acct_locked > now_ts or ip_locked > now_ts:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="Too many failed sign-in attempts. Please wait 15 minutes before trying again.",
+                    )
+                remaining = MAX_LOGIN_ATTEMPTS_ACCOUNT - acct_att
+                raise HTTPException(
+                    status_code=401,
+                    detail=f"Invalid email or password ({remaining} attempts remaining).",
+                )
+
+            self._clear_rate_limit(conn, acct_key)
+            conn.commit()
 
             if not bool(user["is_verified"]):
                 raise HTTPException(

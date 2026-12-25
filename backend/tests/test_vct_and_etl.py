@@ -230,7 +230,9 @@ def test_neon_postgres_url_normalisation_pooler_flags_and_idempotent_migrations(
     with patch("psycopg.connect", return_value=mock_conn) as mock_connect:
         mig = repo.run_migrations(settings=neon_cfg)
         assert mig["applied"] is True
-        assert mig["versions"] == ["001_init_valorant_etl", "002_init_auth_2fa"]
+        assert "001_init_valorant_etl" in mig["versions"]
+        assert "002_init_auth_2fa" in mig["versions"]
+        assert "003_security_rate_limits" in mig["versions"]
         _, kwargs = mock_connect.call_args
         assert kwargs.get("prepare_threshold") is None
         assert kwargs.get("connect_timeout") == 10

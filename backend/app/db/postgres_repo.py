@@ -32,6 +32,7 @@ REQUIRED_POSTGRES_TABLES = (
     "fm_sessions",
     "fm_recovery_codes",
     "fm_two_factor_challenges",
+    "fm_rate_limits",
 )
 
 

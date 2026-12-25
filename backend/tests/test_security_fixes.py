@@ -218,3 +218,57 @@ def test_2_delete_removes_postgres_dataset_and_db_only_rows(tmp_path: Path) -> N
         res_fail = client.delete(f"/api/datasets/{rec.dataset_id}", headers={"X-FM-Session": tok_a})
         assert res_fail.status_code == 503
 
+
+def test_3_login_rate_limiting_per_account_per_ip_and_antispoof(tmp_path: Path, monkeypatch) -> None:
+    cfg = _dev_settings(tmp_path)
+    test_auth = AuthStore(db_path=tmp_path / "rate_auth.db")
+    reg = test_auth.register("victim@example.com", "CorrectPass1", "CorrectPass1", settings=cfg)
+    test_auth.verify_email("victim@example.com", reg["dev_only_verification_code"], settings=cfg)
+
+    app = create_app()
+    client = TestClient(app)
+
+    with (
+        patch("app.core.auth_store.auth_store", test_auth),
+        patch("app.api.routes_auth.auth_store", test_auth),
+        patch("app.core.auth_store.get_settings", lambda: cfg),
+    ):
+        # 1. Per-account limit: spoofing X-Forwarded-For must NOT bypass account throttle -> 429
+        statuses_acct = []
+        for i in range(10):
+            r = client.post(
+                "/api/auth/login",
+                headers={"X-Forwarded-For": f"10.0.0.{i}"},
+                json={"email": "victim@example.com", "password": "WrongPassword9"},
+            )
+            statuses_acct.append(r.status_code)
+            if r.status_code == 429:
+                break
+        assert 429 in statuses_acct, f"Expected 429 per-account lockout, got {statuses_acct}"
+
+        # 2. Per-IP limit under Vercel edge header: 30 wrong logins across distinct emails from one IP hit 429
+        monkeypatch.setenv("VERCEL", "1")
+        statuses_ip = []
+        for i in range(30):
+            r = client.post(
+                "/api/auth/login",
+                headers={
+                    "X-Vercel-Forwarded-For": "203.0.113.55",
+                    "X-Forwarded-For": f"198.51.100.{i}",
+                },
+                json={"email": f"guess{i}@example.com", "password": "WrongPassword9"},
+            )
+            statuses_ip.append(r.status_code)
+            if r.status_code == 429:
+                break
+        assert 429 in statuses_ip, f"Expected 429 per-IP lockout, got {statuses_ip}"
+
+        # A different trusted client IP trying a fresh non-locked account still gets 401 (not blocked by attacker's IP)
+        r_other_ip = client.post(
+            "/api/auth/login",
+            headers={"X-Vercel-Forwarded-For": "203.0.113.99"},
+            json={"email": "fresh@example.com", "password": "WrongPassword9"},
+        )
+        assert r_other_ip.status_code == 401
+
+
